@@ -134,8 +134,8 @@ async def run_scenario(
     first round and in total by systems outside the epicenter, plus each system's distress.
     `sever` lists [creditor, debtor] exposure links to ring-fence. With `epicenter_fails`, the
     epicenter's own banking system is set to full distress. `lower_bounds` names creditors whose
-    total claims on the epicenter are confidential, so their first-round loss is a floor. A
-    refusal is returned, with its reason, when the data cannot support the scenario.
+    total claims on the epicenter are confidential, so their first-round loss is a floor; their
+    immediate-basis figure is given where published (latest quarter only). A refusal is returned, with its reason, when the data cannot support the scenario.
     """
 
     def compute() -> dict:
@@ -198,9 +198,19 @@ async def exposure_loops(quarter: str, limit: int = 10) -> dict:
 
 
 @mcp.tool()
-async def stability(quarter: str) -> dict:
-    """Spectral radius of the quarter's core interbank exposure graph. A scenario is refused when
-    the radius of the network it runs on (epicenter removed, links ring-fenced) reaches 1."""
+async def stability(quarter: str | None = None) -> dict:
+    """Spectral radius of a quarter's core interbank exposure graph, read from the store and
+    computed with numpy; omit the quarter for every quarter that has core systems. A scenario is
+    refused when the radius of the network it runs on (epicenter removed, links ring-fenced)
+    reaches 1."""
+    if quarter is None:
+        return await _answer(
+            lambda: {
+                "spectral_radius": {
+                    q: round(rho, 4) for q, rho in engine().stability_series().items()
+                }
+            }
+        )
     return await _answer(
         lambda: {"quarter": quarter, "spectral_radius": round(engine().stability(quarter), 4)}
     )

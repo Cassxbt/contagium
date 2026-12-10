@@ -193,11 +193,19 @@ def _matrix(codes: list[str], edges: list[dict]) -> np.ndarray:
 
 
 def _pairs(sever: list | None) -> list[tuple[str, str]]:
-    pairs = [tuple(str(code).upper() for code in pair) for pair in sever or []]
-    for pair in pairs:
-        if len(pair) != 2:
-            raise ValueError(f"a ring-fence is [creditor, debtor], got {list(pair)}")
+    pairs: list[tuple[str, str]] = []
+    for pair in sever or []:
+        if isinstance(pair, str) or len(pair) != 2:
+            raise ValueError(f"a ring-fence is [creditor, debtor], got {pair!r}")
+        link = (str(pair[0]).upper(), str(pair[1]).upper())
+        if link not in pairs:
+            pairs.append(link)
     return pairs
+
+
+def _check_limit(limit: int) -> None:
+    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= MAX_LIMIT:
+        raise ValueError(f"limit must be a whole number from 1 to {MAX_LIMIT}")
 
 
 def _lower_bounds(seed: list[dict], epicenter: str) -> list[dict]:
@@ -362,8 +370,7 @@ class Engine:
     ) -> list[dict]:
         """Simple routes from the target to the epicenter, strongest first, epicenter avoided."""
         epicenter, target = epicenter.upper(), target.upper()
-        if not 1 <= limit <= MAX_LIMIT:
-            raise ValueError(f"limit must be between 1 and {MAX_LIMIT}")
+        _check_limit(limit)
         if target == epicenter:
             raise ValueError("the target must differ from the epicenter")
         self._require_core(quarter)
@@ -380,8 +387,7 @@ class Engine:
 
     def cycles(self, quarter: str, limit: int = 10) -> list[dict]:
         """Three-way loops of exposure, ranked by the product of their weights."""
-        if not 1 <= limit <= MAX_LIMIT:
-            raise ValueError(f"limit must be between 1 and {MAX_LIMIT}")
+        _check_limit(limit)
         self._require_core(quarter)
         return self._query(CYCLES, {"q": quarter, "limit": limit})
 
@@ -393,6 +399,13 @@ class Engine:
 
     def stability(self, quarter: str) -> float:
         return spectral_radius(self.exposure_matrix(quarter)[1])
+
+    def stability_series(self) -> dict[str, float]:
+        """Spectral radius for every quarter that has core systems, in time order."""
+        quarters = self._query(
+            "MATCH (q:Quarter) WHERE q.core_systems > 0 RETURN q.id AS id ORDER BY q.ordinal", {}
+        )
+        return {row["id"]: self.stability(row["id"]) for row in quarters}
 
     def standing(self, quarter: str, code: str) -> dict | None:
         self._quarter(quarter)

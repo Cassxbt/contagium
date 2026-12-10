@@ -69,6 +69,7 @@ def run(args: argparse.Namespace) -> dict:
         "first_round_usd_m": low.direct_usd_m,
         "single_pass_usd_m": low.total_usd_m,
         "reverberating_usd_m": high.total_usd_m,
+        "lower_bounds": low.lower_bounds,
         "systems": {
             code: {"first_round": low.h0[i], "single_pass": low.h[i], "reverberating": high.h[i]}
             for i, code in enumerate(low.codes)

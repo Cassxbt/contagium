@@ -13,6 +13,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "ruff>=0.6"]
+bench = ["anthropic[mcp]>=2.19,<3"]
 
 [project.scripts]
 contagium = "contagium.cli:main"
@@ -30,3 +31,5 @@ target-version = "py310"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+addopts = "-m 'not slow'"
+markers = ["slow: recomputes the benchmark gold answers (minutes); run with -m slow"]

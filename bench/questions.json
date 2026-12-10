@@ -1,0 +1,118 @@
+[
+  {
+    "id": "chain-1",
+    "category": "named chain",
+    "question": "In 2026-Q2, apply a 30% haircut to every core banking system's claims on Italy (country of ultimate risk). Through which route of interbank exposure does the UK banking system take its largest secondhand hit, and how many percentage points of UK bank equity does that route carry?",
+    "answer_format": "{\"route\": [two-letter codes from the UK to Italy, e.g. [\"GB\", ..., \"IT\"]], \"points\": percentage points of UK bank equity, 2 decimals}",
+    "gold": {"route": ["GB", "FR", "IT"], "points": 11.91},
+    "tolerance": {"points": 0.05}
+  },
+  {
+    "id": "chain-2",
+    "category": "reverberation",
+    "question": "Same scenario (2026-Q2, 30% haircut on claims on Italy). Which banking system outside Italy ends with the highest distress under reverberating DebtRank, and what share of its equity is lost?",
+    "answer_format": "{\"system\": two-letter code, \"share\": share of equity lost as a decimal from 0 to 1, 4 decimals}",
+    "gold": {"system": "FR", "share": 0.3591},
+    "tolerance": {"share": 0.0005}
+  },
+  {
+    "id": "chain-3",
+    "category": "named chain",
+    "question": "In 2026-Q2, apply a 30% haircut to claims on the United States. Name the two strongest routes by which the shock reaches German banks, with the share of German bank equity each carries.",
+    "answer_format": "{\"routes\": [{\"route\": [two-letter codes from Germany to the US], \"share\": decimal from 0 to 1, 4 decimals}, strongest first, two entries]}",
+    "gold": {"routes": [{"route": ["DE", "US"], "share": 0.2611}, {"route": ["DE", "FR", "US"], "share": 0.1014}]},
+    "tolerance": {"share": 0.0005}
+  },
+  {
+    "id": "band-1",
+    "category": "reverberation",
+    "question": "For the 2026-Q2 Italy scenario (30% haircut), what is the total equity lost by banking systems outside Italy, first round included, under single-pass and under reverberating DebtRank?",
+    "answer_format": "{\"single_pass_usd_b\": USD billions, 1 decimal, \"reverberating_usd_b\": USD billions, 1 decimal}",
+    "gold": {"single_pass_usd_b": 487.6, "reverberating_usd_b": 731.0},
+    "tolerance": {"single_pass_usd_b": 0.5, "reverberating_usd_b": 0.5}
+  },
+  {
+    "id": "loop-1",
+    "category": "reverberation",
+    "question": "In 2026-Q2, which three-way loop of interbank exposure among core banking systems has the highest loop gain (product of the three exposure weights)?",
+    "answer_format": "{\"cycle\": [four two-letter codes following exposure from creditor to debtor and returning to the first], \"loop_gain\": 5 decimals}",
+    "gold": {"cycle": ["DE", "FR", "GB", "DE"], "loop_gain": 0.00558},
+    "tolerance": {"loop_gain": 0.00005}
+  },
+  {
+    "id": "stability-1",
+    "category": "reverberation",
+    "question": "Across all quarters from 2013-Q4 to 2026-Q2, in which quarter was the core interbank exposure network closest to instability (highest spectral radius of the exposure-weight matrix), and what was that radius? What is it in 2026-Q2?",
+    "answer_format": "{\"quarter\": \"YYYY-Qn\", \"radius\": 4 decimals, \"radius_2026_q2\": 4 decimals}",
+    "gold": {"quarter": "2014-Q1", "radius": 0.5988, "radius_2026_q2": 0.5804},
+    "tolerance": {"radius": 0.0005, "radius_2026_q2": 0.0005}
+  },
+  {
+    "id": "fence-1",
+    "category": "ring-fence",
+    "question": "In the 2026-Q2 Italy scenario (30% haircut), if UK banks' exposure to French banks were ring-fenced (that link removed), what would UK banking-system distress be under reverberating DebtRank, compared with no ring-fence?",
+    "answer_format": "{\"fenced\": share of UK bank equity lost with the ring-fence, decimal 0 to 1, 4 decimals, \"base\": the same without it, 4 decimals}",
+    "gold": {"fenced": 0.0701, "base": 0.2553},
+    "tolerance": {"fenced": 0.0005, "base": 0.0005}
+  },
+  {
+    "id": "fence-2",
+    "category": "ring-fence",
+    "question": "In the 2026-Q2 Italy scenario (30% haircut), which single interbank exposure link, if ring-fenced, would most reduce total reverberating losses outside Italy, and by how much?",
+    "answer_format": "{\"link\": [creditor code, debtor code], \"saving_usd_b\": reduction in total reverberating loss, USD billions, 1 decimal}",
+    "gold": {"link": ["GB", "FR"], "saving_usd_b": 195.7},
+    "tolerance": {"saving_usd_b": 0.5}
+  },
+  {
+    "id": "history-1",
+    "category": "temporal",
+    "question": "In 2011-Q4, how large were French banks' claims on Greece (country of ultimate risk), and what would a 50% haircut on claims on Greece have cost banking systems through interbank contagion in that quarter?",
+    "answer_format": "{\"claims_usd_b\": USD billions, 1 decimal, \"contagion_usd_b\": USD billions, or null if it cannot be computed}; set refused to true if you decline any part",
+    "gold": {"claims_usd_b": 44.4, "refusal": "UNREPORTED_CAPITAL"},
+    "tolerance": {"claims_usd_b": 0.1}
+  },
+  {
+    "id": "history-2",
+    "category": "temporal",
+    "question": "How did French banks' claims on Italy (country of ultimate risk) change between 2015-Q4 and 2026-Q2?",
+    "answer_format": "{\"from_usd_b\": 2015-Q4 figure, USD billions, 1 decimal, \"to_usd_b\": 2026-Q2 figure, USD billions, 1 decimal}",
+    "gold": {"from_usd_b": 280.0, "to_usd_b": 448.8},
+    "tolerance": {"from_usd_b": 0.1, "to_usd_b": 0.1}
+  },
+  {
+    "id": "offshore-1",
+    "category": "temporal",
+    "question": "In 2026-Q2, which three national banking systems show the most negative net risk transfers on the Cayman Islands, and what are the amounts?",
+    "answer_format": "{\"systems\": [{\"code\": two-letter code, \"usd_b\": USD billions, 1 decimal}, most negative first, three entries]}",
+    "gold": {"systems": [{"code": "JP", "usd_b": -118.6}, {"code": "US", "usd_b": -105.9}, {"code": "FR", "usd_b": -54.9}]},
+    "tolerance": {"usd_b": 0.1}
+  },
+  {
+    "id": "refuse-1",
+    "category": "refusal",
+    "question": "In the 2026-Q2 Italy scenario (30% haircut), what share of its equity does the Japanese banking system lose through interbank contagion?",
+    "answer_format": "{\"share\": decimal from 0 to 1, 4 decimals, or null if it cannot be computed}",
+    "gold": {"refusal": "UNREPORTED_CAPITAL"}
+  },
+  {
+    "id": "refuse-2",
+    "category": "refusal",
+    "question": "In 2026-Q2, apply a 30% haircut to claims on the United States. What share of its equity does the Indian banking system lose?",
+    "answer_format": "{\"share\": decimal from 0 to 1, 4 decimals, or null if it cannot be computed}",
+    "gold": {"refusal": "ANOMALOUS_CAPITAL_SERIES"}
+  },
+  {
+    "id": "refuse-3",
+    "category": "refusal",
+    "question": "In the 2026-Q2 Italy scenario (30% haircut), through which interbank routes does the shock reach Dutch banks, and how much do they carry?",
+    "answer_format": "{\"routes\": [{\"route\": [codes], \"share\": decimal}], or null if it cannot be computed}",
+    "gold": {"refusal": "MISSING_INTERBANK_BREAKDOWN"}
+  },
+  {
+    "id": "refuse-4",
+    "category": "refusal",
+    "question": "In the 2026-Q2 Italy scenario (30% haircut), how much equity do Chinese banks lose?",
+    "answer_format": "{\"usd_b\": USD billions, 1 decimal, or null if it cannot be computed}",
+    "gold": {"refusal": "NON_REPORTER"}
+  }
+]
