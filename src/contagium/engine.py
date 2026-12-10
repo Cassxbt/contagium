@@ -48,6 +48,11 @@ RETURN i.code AS code, s.equity_usd_m AS equity, CASE WHEN loss > 1.0 THEN 1.0 E
 ORDER BY code
 """
 
+ALL_EXPOSURES = """
+MATCH (a:Jurisdiction)-[e:EXPOSURE]->(b:Jurisdiction)
+RETURN e.quarter AS quarter, a.code AS a, b.code AS b, e.w AS w
+"""
+
 CORE_EXPOSURES = """
 MATCH (a:Jurisdiction)-[e:EXPOSURE {quarter: $q}]->(b:Jurisdiction)
 RETURN a.code AS a, b.code AS b, e.w AS w
@@ -489,10 +494,16 @@ class Engine:
 
     def stability_series(self) -> dict[str, float]:
         """Spectral radius for every quarter that has core systems, in time order."""
-        quarters = self._query(
-            "MATCH (q:Quarter) WHERE q.core_systems > 0 RETURN q.id AS id ORDER BY q.ordinal", {}
-        )
-        return {row["id"]: self.stability(row["id"]) for row in quarters}
+        edges = self._query(ALL_EXPOSURES, {})
+        by_quarter: dict[str, list[dict]] = {}
+        for edge in edges:
+            by_quarter.setdefault(edge["quarter"], []).append(edge)
+        series = {}
+        for quarter in sorted(by_quarter, key=lambda q: (int(q[:4]), q[-1])):
+            quarter_edges = by_quarter[quarter]
+            codes = sorted({e["a"] for e in quarter_edges} | {e["b"] for e in quarter_edges})
+            series[quarter] = spectral_radius(_matrix(codes, quarter_edges))
+        return series
 
     def standing(self, quarter: str, code: str) -> dict | None:
         self._quarter(quarter)
