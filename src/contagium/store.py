@@ -62,6 +62,7 @@ def build(obs: Observations, names: dict[str, str], path: Path) -> dict:
                 "id": q,
                 "ordinal": _quarter_ordinal(q),
                 "latest": q == latest,
+                "has_breakdown": q == latest,
                 "core_systems": len(core),
             }
         )
@@ -100,6 +101,10 @@ def build(obs: Observations, names: dict[str, str], path: Path) -> dict:
 
         totals = obs.slice(q, TOTAL_CLAIMS)
         edges = {pair: {"usd_m": totals[pair]} for pair in _cross_border(totals)}
+        # where the total is confidential, keep the interbank figure that bounds it from below
+        for pair in _cross_border(interbank):
+            if pair not in edges:
+                edges[pair] = {"usd_m": None, "banks_usd_m": interbank[pair]}
         if q == latest:
             for prop, key in LATEST_BREAKDOWN.items():
                 values = obs.slice(q, key)
@@ -128,7 +133,7 @@ def build(obs: Observations, names: dict[str, str], path: Path) -> dict:
             quarter_rows,
             """UNWIND $rows AS r
             CREATE (:Quarter {id: r.id, ordinal: r.ordinal, latest: r.latest,
-                core_systems: r.core_systems})""",
+                has_breakdown: r.has_breakdown, core_systems: r.core_systems})""",
         ),
         "standing": (
             standing,

@@ -31,5 +31,7 @@ def test_cypher_agrees_with_numpy(engine, quarter, epicenter):
             run = engine.run(quarter, epicenter, 0.3, variant=variant, epicenter_fails=fails)
             assert (epicenter in run.codes) == fails
             assert run.h0.min() >= 0.0
-            expected, _ = oracle(run.w, run.h0)
+            expected, rounds = oracle(run.w, run.h0)
             assert run.h == pytest.approx(expected, abs=1e-9)
+            if variant == SINGLE_PASS:
+                assert run.rounds == rounds

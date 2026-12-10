@@ -30,7 +30,7 @@ def debtrank(w: np.ndarray, h0: np.ndarray, max_rounds: int = 1000) -> tuple[np.
         h_next = np.minimum(1.0, h + increment)
         newly = (state == UNDISTRESSED) & (h_next > 0)
         state[newly] = DISTRESSED
-        if not np.allclose(h_next, h):
+        if np.any(h_next != h):
             rounds += 1
         h = h_next
     return h, rounds

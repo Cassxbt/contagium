@@ -91,6 +91,18 @@ def test_refusals(store):
 def test_bad_scenarios_are_rejected(store, args, kwargs):
     with pytest.raises(ValueError):
         store.run(*args, **kwargs)
+    if args[0] == Q and "variant" not in kwargs:
+        with pytest.raises(ValueError):
+            store.chains(*args, "AA", **kwargs)
+
+
+def test_bad_lookups_are_rejected(store):
+    with pytest.raises(ValueError):
+        store.chains(Q, "AA", 0.3, "AA", epicenter_fails=True)
+    with pytest.raises(ValueError):
+        store.standing("2099-Q1", "AA")
+    with pytest.raises(ChannelRefused):
+        store.exposure_matrix(OLD)
 
 
 def test_unstable_channel_is_refused(tmp_path):
@@ -114,6 +126,12 @@ def test_chains_are_simple_avoid_the_epicenter_and_respect_severed_links(store):
     for chain in chains:
         assert len(set(chain)) == len(chain) and "XX" not in chain[:-1]
     assert store.chains(Q, "XX", 0.3, "AA", sever=[("BB", "CC")]) == []
+    failing = {
+        tuple(c["chain"]): c["distress"]
+        for c in store.chains(Q, "AA", 0.3, "BB", epicenter_fails=True)
+    }
+    # BB's route to AA runs BB -> CC, and CC's 40 on AA's failed banks is its whole hit
+    assert failing == {("BB", "CC", "AA"): pytest.approx(0.5 * 0.4)}
 
 
 def test_the_store_is_only_read_while_scenarios_run(store):
