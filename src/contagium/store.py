@@ -103,7 +103,7 @@ def build(obs: Observations, names: dict[str, str], path: Path, source: dict | N
 
         totals = obs.slice(q, TOTAL_CLAIMS)
         edges = {pair: {"usd_m": totals[pair]} for pair in _cross_border(totals)}
-        # where the total is unpublished, keep the interbank figure that bounds it from below
+        # where the total is unpublished, keep the interbank figure to stand in for it
         for pair in _cross_border(interbank):
             if pair not in edges:
                 edges[pair] = {"usd_m": None, "banks_usd_m": interbank[pair]}
