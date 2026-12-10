@@ -94,8 +94,8 @@ def test_ring_fence_of_the_uk_french_link(engine):
     assert fenced.of("GB")[1] == pytest.approx(0.0701, abs=5e-5)
 
 
-def test_a_confidential_total_falls_back_to_the_interbank_figure(engine):
-    # Finland's claims on Norway are confidential; its $11.3B on Norwegian banks is published
+def test_an_unpublished_total_falls_back_to_the_interbank_figure(engine):
+    # Finland's total claims on Norway are unpublished; its $11.3B on Norwegian banks is published
     assert engine.run(Q, "NO", 0.3).of("FI")[0] == pytest.approx(0.3 * 11_347 / 63_629, abs=1e-9)
 
 

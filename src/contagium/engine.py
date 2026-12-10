@@ -25,7 +25,7 @@ TOLERANCE = 1e-12
 MAX_ROUNDS = 10_000
 MAX_LIMIT = 50
 
-# A confidential all-sector total is replaced by the interbank figure beneath it, from the
+# An unpublished all-sector total is replaced by the interbank figure beneath it, from the
 # exposure edge for a core debtor and from the claim edge otherwise, which makes that creditor's
 # loss a lower bound. When the epicenter's banks fail, claims on them leave the haircut and arrive
 # through the exposure edge at full distress instead, so nothing is counted twice. Otherwise the
@@ -43,7 +43,7 @@ WITH i, s, c, banks, CASE WHEN i.code = $x THEN 1.0
                           WHEN exposed <= 0.0 THEN 0.0
                           ELSE $shock * exposed / s.equity_usd_m END AS loss
 RETURN i.code AS code, s.equity_usd_m AS equity, CASE WHEN loss > 1.0 THEN 1.0 ELSE loss END AS h0,
-       c IS NOT NULL AND c.usd_m IS NULL AS confidential, banks AS banks_usd_m,
+       c IS NOT NULL AND c.usd_m IS NULL AS total_unpublished, banks AS banks_usd_m,
        c.immediate_usd_m AS immediate_usd_m
 ORDER BY code
 """
@@ -134,8 +134,8 @@ HOLDERS = """
 MATCH (i:Jurisdiction)-[s:STANDING {quarter: $q}]->()
 WHERE i.code <> $x
 OPTIONAL MATCH (i)-[c:CLAIM {quarter: $q}]->(:Jurisdiction {code: $x})
-RETURN i.code AS code, s.tier AS tier, s.refusal AS refusal, c IS NOT NULL AS has_claim,
-       c.usd_m AS usd_m, c.banks_usd_m AS banks_usd_m
+RETURN i.code AS code, s.tier AS tier, s.refusal AS refusal, s.equity_usd_m AS equity,
+       c IS NOT NULL AS has_claim, c.usd_m AS usd_m, c.banks_usd_m AS banks_usd_m
 ORDER BY code
 """
 
@@ -146,6 +146,7 @@ RETURN a.code AS creditor, b.code AS debtor ORDER BY creditor, debtor
 """
 
 QUARTER = "MATCH (q:Quarter {id: $q}) RETURN q.core_systems AS core_systems"
+DATASET = "MATCH (d:Dataset) RETURN properties(d) AS dataset"
 LATEST_QUARTER = "MATCH (q:Quarter {latest: true}) RETURN q.id AS id"
 
 STANDING = """
@@ -181,8 +182,8 @@ class Run:
 
     @property
     def lower_bounds(self) -> list[dict]:
-        """Creditors whose total claims on the epicenter are confidential: their loss is a floor."""
-        return self.coverage.get("confidential_totals", [])
+        """Creditors whose total claims on the epicenter are unpublished: their loss is a floor."""
+        return self.coverage.get("totals_unpublished", [])
 
     @property
     def _foreign(self) -> np.ndarray:
@@ -232,35 +233,47 @@ def _lower_bounds(seed: list[dict], epicenter: str) -> list[dict]:
     return [
         {
             "code": r["code"],
-            "used": "interbank claims" if r["banks_usd_m"] > 0 else "nothing published",
+            "used": "interbank claims" if r["banks_usd_m"] > 0 else "nothing",
             "immediate_basis_usd_m": r["immediate_usd_m"],
         }
         for r in seed
-        if r["confidential"] and r["code"] != epicenter
+        if r["total_unpublished"] and r["code"] != epicenter
     ]
 
 
-def _coverage(seed: list[dict], holders: list[dict], missing: list[dict], epicenter: str) -> dict:
+def _direct_share(holder: dict, shock: float) -> float | None:
+    """First-round loss on published claims for a system the network leaves out, where its own
+    capital is usable; it is not propagated."""
+    claims = holder["usd_m"]
+    if holder["refusal"] != "MISSING_INTERBANK_BREAKDOWN" or claims is None or not holder["equity"]:
+        return None
+    return min(1.0, shock * max(0.0, claims) / holder["equity"])
+
+
+def _coverage(
+    seed: list[dict], holders: list[dict], missing: list[dict], epicenter: str, shock: float
+) -> dict:
     modelled = {r["code"] for r in seed}
     excluded = [
         {
             "code": h["code"],
             "refusal": h["refusal"],
             "claims_usd_m": h["usd_m"] if h["usd_m"] is not None else h["banks_usd_m"],
+            "direct_share_not_propagated": _direct_share(h, shock),
         }
         for h in holders
         if h["tier"] != "core" and h["has_claim"]
     ]
     unpublished = sorted(h["code"] for h in holders if h["code"] in modelled and not h["has_claim"])
-    confidential = _lower_bounds(seed, epicenter)
+    floors = _lower_bounds(seed, epicenter)
     links = [[m["creditor"], m["debtor"]] for m in missing]
     return {
         "systems_modelled": sorted(modelled - {epicenter}),
         "missing_interbank_links": links,
-        "confidential_totals": confidential,
+        "totals_unpublished": floors,
         "no_claims_published": unpublished,
         "excluded_holders": excluded,
-        "complete": not (links or confidential or unpublished or excluded),
+        "complete": not (links or floors or unpublished or excluded),
     }
 
 
@@ -269,6 +282,11 @@ class Engine:
         self.path = Path(path)
         if not self.path.exists():
             raise FileNotFoundError(f"no store at {self.path}; run `contagium build` first")
+
+    def dataset(self) -> dict:
+        """Where the store's data came from: source, retrieval time and hashes."""
+        rows = self._query(DATASET, {})
+        return rows[0]["dataset"] if rows else {}
 
     def latest_quarter(self) -> str:
         return self._query(LATEST_QUARTER, {})[0]["id"]
@@ -345,6 +363,7 @@ class Engine:
                 self._query(HOLDERS, {"q": quarter, "x": epicenter}),
                 self._query(MISSING_LINKS, {"q": quarter, "codes": codes}),
                 epicenter,
+                shock,
             )
             yield db, coverage, w
         finally:

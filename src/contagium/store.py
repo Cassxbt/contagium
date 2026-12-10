@@ -48,7 +48,7 @@ def _cross_border(pairs: Iterable[tuple[str, str]]) -> Iterator[tuple[str, str]]
     return ((a, b) for a, b in pairs if a != b and is_country(a) and is_country(b))
 
 
-def build(obs: Observations, names: dict[str, str], path: Path) -> dict:
+def build(obs: Observations, names: dict[str, str], path: Path, source: dict | None = None) -> dict:
     quarters = sorted(obs.quarters)
     latest = quarters[-1]
 
@@ -103,7 +103,7 @@ def build(obs: Observations, names: dict[str, str], path: Path) -> dict:
 
         totals = obs.slice(q, TOTAL_CLAIMS)
         edges = {pair: {"usd_m": totals[pair]} for pair in _cross_border(totals)}
-        # where the total is confidential, keep the interbank figure that bounds it from below
+        # where the total is unpublished, keep the interbank figure that bounds it from below
         for pair in _cross_border(interbank):
             if pair not in edges:
                 edges[pair] = {"usd_m": None, "banks_usd_m": interbank[pair]}
@@ -165,6 +165,8 @@ def build(obs: Observations, names: dict[str, str], path: Path) -> dict:
             SET c += r.props""",
         ),
     }
+    if source:
+        db.execute("CREATE (d:Dataset) SET d = $source", {"source": source})
     counts = {}
     for name, (rows, cypher) in statements.items():
         for chunk in _batches(rows):
@@ -179,4 +181,6 @@ def build_from_files(extract: Path, names_json: Path, out: Path) -> dict:
         out.unlink()
     obs = Observations.load(extract)
     names = json.loads(names_json.read_text())
-    return build(obs, names, out)
+    record = extract.parent / "SOURCE.json"
+    source = json.loads(record.read_text()) if record.exists() else None
+    return build(obs, names, out, source)

@@ -89,11 +89,11 @@ def run(args: argparse.Namespace) -> dict:
             f"  {code:6} {h['first_round']:7.2%} {h['single_pass']:12.2%} {h['reverberating']:14.2%}"
         )
     coverage = low.coverage
-    for bound in coverage["confidential_totals"]:
+    for bound in coverage["totals_unpublished"]:
         basis = (
             "its interbank claims" if bound["used"] == "interbank claims" else "nothing measurable"
         )
-        print(f"  {bound['code']}: total claims confidential, counted {basis}; its loss is a floor")
+        print(f"  {bound['code']}: total claims unpublished, counted {basis}; its loss is a floor")
     if coverage["missing_interbank_links"]:
         count = len(coverage["missing_interbank_links"])
         print(f"  {count} interbank links in this network are unpublished")

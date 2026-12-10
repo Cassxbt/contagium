@@ -25,13 +25,16 @@ Nodes
       code is the BIS two-letter area code (ISO 3166 alpha-2, plus a few retired codes such as
       AN, CS); reporter = reported these statistics in at least one quarter.
   (:Quarter {id, ordinal, latest, has_breakdown, core_systems})   id like '2026-Q2'
+  (:Dataset {source, retrieved_utc, sha256, extract_sha256, observations, attribution})
+      The BIS download the store was built from; cite it with any figure.
 
 Relationships (direction is creditor -> debtor)
   (a)-[:CLAIM {quarter, usd_m}]->(b)
       Claims of banks headquartered in a for which b is the country of ultimate risk
       (guarantor basis, after risk transfers). No edge means BIS published nothing for the pair,
-      not zero. usd_m is NULL when BIS treats the total as confidential; banks_usd_m then holds
-      the published interbank figure, if any. Values can be negative.
+      not zero. usd_m is NULL when BIS published no total for the pair (often for
+      confidentiality; the file carries no reason); banks_usd_m then holds the published
+      interbank figure, if any. Values can be negative.
       Only the latest quarter (has_breakdown = true) carries the full breakdown: banks_usd_m,
       official_usd_m, nonbank_financial_usd_m, nonbank_private_usd_m (includes nonbank
       financial), immediate_usd_m (by residence of the immediate counterparty),
@@ -55,7 +58,9 @@ Relationships (direction is creditor -> debtor)
 Pitfalls
   - Filter `WHERE c.usd_m IS NOT NULL` before ORDER BY c.usd_m DESC: NULLs sort first.
   - The breakdown properties are NULL outside the latest quarter (banks_usd_m is set there
-    only where the total is confidential).
+    only where the total is unpublished).
+  - Figures are USD levels from one download of the data: a change between quarters mixes
+    exchange-rate moves, revisions and coverage changes with real changes in exposure.
   - Bank capital is published only from 2013-Q4. Earlier quarters have claims but no core
     systems, so contagion there is refused, not zero.
   - Creditors are banking systems by nationality; claims are allocated to b as the country of
@@ -97,6 +102,13 @@ mcp = FastMCP("contagium", instructions=SCHEMA)
 @cache
 def engine() -> Engine:
     return Engine(STORE)
+
+
+@cache
+def provenance() -> dict:
+    dataset = engine().dataset()
+    keys = ("source", "retrieved_utc", "extract_sha256", "attribution")
+    return {key: dataset.get(key) for key in keys}
 
 
 async def _answer(call) -> dict:
@@ -160,10 +172,11 @@ async def run_scenario(
     first round and in total by systems outside the epicenter, plus each system's distress.
     `sever` lists [creditor, debtor] exposure links to ring-fence. With `epicenter_fails`, the
     epicenter's own banking system is set to full distress. `coverage` lists what the network
-    leaves out: unpublished interbank links, creditors whose total claims are confidential (their
+    leaves out: unpublished interbank links, creditors whose total claims are unpublished (their
     loss is a floor; immediate-basis figure given where published, latest quarter only),
-    creditors with no claims published, and reporting systems that hold claims but are excluded,
-    with the reason. A refusal is returned, with its reason, when the data cannot support the
+    creditors with no claims published (counted as zero), and reporting systems that hold claims
+    but are excluded, with the reason and, where their own capital is usable, their direct
+    first-round loss, which is not propagated. A refusal is returned, with its reason, when the data cannot support the
     scenario.
     """
 
@@ -193,6 +206,7 @@ async def run_scenario(
             "coverage": low.coverage,
             "note": "distress is the share of a system's equity lost",
             "reading": SCENARIO_READING,
+            "provenance": provenance(),
         }
 
     return await _answer(compute)
@@ -215,6 +229,7 @@ async def explain_chains(
         lambda: {
             **engine().explain(quarter, epicenter, shock, target, sever, epicenter_fails, limit),
             "reading": CHAIN_READING,
+            "provenance": provenance(),
         }
     )
 
