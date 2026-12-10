@@ -150,3 +150,19 @@ def test_cycles_and_stability(store):
     assert store.cycles(Q) == [{"cycle": ["AA", "BB", "CC", "AA"], "loop_gain": pytest.approx(0.1)}]
     assert store.stability(Q) == pytest.approx((0.5 * 0.5 * 0.4) ** (1 / 3))
     assert np.isfinite(store.stability(Q))
+
+
+def test_negative_interbank_on_a_failing_epicenter_counts_as_zero(tmp_path):
+    obs = network(
+        *capital("AA"),
+        *capital("BB"),
+        *capital("CC"),
+        (Q, "AA", "U", "C", "B", "BB", -30),
+        (Q, "AA", "U", "C", "A", "BB", 100),
+        (Q, "AA", "U", "C", "B", "CC", 5),
+        (Q, "BB", "U", "C", "B", "AA", 10),
+        (Q, "CC", "U", "C", "B", "AA", 10),
+    )
+    build(obs, NAMES, tmp_path / "negative.rl")
+    run = Engine(tmp_path / "negative.rl").run(Q, "BB", 0.5, epicenter_fails=True)
+    assert run.of("AA")[0] == pytest.approx(0.5)

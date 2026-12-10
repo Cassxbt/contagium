@@ -7,6 +7,8 @@ import json
 import sys
 from datetime import datetime, timezone
 
+import relate
+
 from contagium import DATA, STORE, bis
 from contagium.engine import ChannelRefused, Engine
 
@@ -18,6 +20,13 @@ def _pair(text: str) -> tuple[str, str]:
     if not (creditor and debtor):
         raise argparse.ArgumentTypeError("use CREDITOR:DEBTOR, e.g. GB:FR")
     return creditor, debtor
+
+
+def _positive(text: str) -> int:
+    value = int(text)
+    if value < 1:
+        raise argparse.ArgumentTypeError("must be 1 or more")
+    return value
 
 
 def _billions(usd_m: float) -> str:
@@ -78,6 +87,11 @@ def run(args: argparse.Namespace) -> dict:
         print(
             f"  {code:6} {h['first_round']:7.2%} {h['single_pass']:12.2%} {h['reverberating']:14.2%}"
         )
+    for bound in low.lower_bounds:
+        basis = (
+            "its interbank claims" if bound["used"] == "interbank claims" else "nothing measurable"
+        )
+        print(f"  {bound['code']}: total claims confidential, counted {basis}; its loss is a floor")
     return result
 
 
@@ -88,6 +102,8 @@ def chains(args: argparse.Namespace) -> list[dict]:
     if not args.json:
         for row in rows:
             print(f"  {' > '.join(row['chain']):24} +{row['distress']:.2%}")
+        if not rows:
+            print(f"  no route carries distress from {args.epicenter} to {args.target}")
     return rows
 
 
@@ -99,14 +115,13 @@ def loops(args: argparse.Namespace) -> list[dict]:
     return rows
 
 
-def standing(args: argparse.Namespace) -> dict | None:
+def standing(args: argparse.Namespace) -> dict:
     row = Engine(STORE).standing(args.quarter, args.code)
+    if row is None:
+        raise ValueError(f"unknown jurisdiction {args.code}")
     if not args.json:
-        if row is None:
-            print(f"unknown jurisdiction {args.code}")
-        else:
-            reason = f" ({row['refusal']})" if row["refusal"] else ""
-            print(f"{row['code']} {row['name']}, {args.quarter}: {row['tier']}{reason}")
+        reason = f" ({row['refusal']})" if row["refusal"] else ""
+        print(f"{row['code']} {row['name']}, {args.quarter}: {row['tier']}{reason}")
     return row
 
 
@@ -130,14 +145,14 @@ def _parser() -> argparse.ArgumentParser:
         handler=serve
     )
 
-    def scenario(name: str, handler, help: str) -> argparse.ArgumentParser:
-        sub = commands.add_parser(name, help=help)
+    def scenario(name: str, handler, summary: str) -> argparse.ArgumentParser:
+        sub = commands.add_parser(name, help=summary)
         sub.add_argument("epicenter", type=str.upper)
-        sub.add_argument("--quarter", default="2026-Q2")
+        sub.add_argument("--quarter", default=None, help="default: the latest quarter")
         sub.add_argument("--shock", type=float, default=0.3, help="haircut between 0 and 1")
         sub.add_argument("--sever", type=_pair, action="append", default=[], metavar="A:B")
         sub.add_argument("--fails", action="store_true", help="the epicenter's banks fail")
-        sub.add_argument("--top", type=int, default=10)
+        sub.add_argument("--top", type=_positive, default=10)
         sub.add_argument("--json", action="store_true")
         sub.set_defaults(handler=handler)
         return sub
@@ -148,14 +163,14 @@ def _parser() -> argparse.ArgumentParser:
     )
 
     sub = commands.add_parser("loops", help="three-way exposure loops")
-    sub.add_argument("--quarter", default="2026-Q2")
-    sub.add_argument("--top", type=int, default=10)
+    sub.add_argument("--quarter", default=None, help="default: the latest quarter")
+    sub.add_argument("--top", type=_positive, default=10)
     sub.add_argument("--json", action="store_true")
     sub.set_defaults(handler=loops)
 
     sub = commands.add_parser("standing", help="can a system carry contagion, and why not")
     sub.add_argument("code", type=str.upper)
-    sub.add_argument("--quarter", default="2026-Q2")
+    sub.add_argument("--quarter", default=None, help="default: the latest quarter")
     sub.add_argument("--json", action="store_true")
     sub.set_defaults(handler=standing)
     return parser
@@ -164,11 +179,13 @@ def _parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     try:
+        if getattr(args, "quarter", "") is None:
+            args.quarter = Engine(STORE).latest_quarter()
         result = args.handler(args)
     except ChannelRefused as error:
         print(f"refused: {error}", file=sys.stderr)
         return 2
-    except ValueError as error:
+    except (ValueError, FileNotFoundError, relate.Error) as error:
         print(f"error: {error}", file=sys.stderr)
         return 1
     if getattr(args, "json", False):

@@ -1,7 +1,8 @@
 """Build the Relate store: banking systems, their quarterly standing, and who is exposed to whom.
 
 Direction is creditor to debtor throughout: (GB)-[:EXPOSURE]->(FR) means banks headquartered
-in the UK hold claims on banks located in France, so French distress travels back to GB.
+in the UK hold claims whose ultimate risk lies with banks in France, so French distress travels
+back to GB.
 """
 
 from __future__ import annotations
