@@ -7,7 +7,7 @@ import pytest
 import relate
 
 from contagium import bis
-from contagium.engine import Engine
+from contagium.engine import ChannelRefused, Engine
 from contagium.observations import Observations
 from contagium.tiers import Refusal, classify
 
@@ -77,15 +77,28 @@ def test_core_and_refusals(obs):
 def test_italy_thirty_percent(engine):
     low, high = engine.band(Q, "IT", 0.3)
     assert low.direct_usd_m / 1e3 == pytest.approx(289.8, abs=0.05)
-    assert low.total_usd_m / 1e3 == pytest.approx(493.7, abs=0.05)
-    assert high.total_usd_m / 1e3 == pytest.approx(759.2, abs=0.05)
-    assert high.of("GB") == pytest.approx((0.01873, 0.26557), abs=1e-5)
+    assert low.total_usd_m / 1e3 == pytest.approx(487.6, abs=0.05)
+    assert high.total_usd_m / 1e3 == pytest.approx(731.0, abs=0.05)
+    assert high.of("GB") == pytest.approx((0.01873, 0.25530), abs=1e-5)
+    assert "IT" not in high.codes
 
 
 def test_italy_banks_failing_sensitivity(engine):
     low, high = engine.band(Q, "IT", 0.3, epicenter_fails=True)
     assert low.total_usd_m / 1e3 == pytest.approx(554.7, abs=0.05)
     assert high.total_usd_m / 1e3 == pytest.approx(942.0, abs=0.05)
+
+
+def test_ring_fence_of_the_uk_french_link(engine):
+    fenced = engine.run(Q, "IT", 0.3, sever=[("GB", "FR")])
+    assert fenced.of("GB")[1] == pytest.approx(0.0701, abs=5e-5)
+
+
+def test_crisis_quarters_are_held_but_refused(engine):
+    assert engine.standing("2008-Q3", "FR")["refusal"] == "UNREPORTED_CAPITAL"
+    with pytest.raises(ChannelRefused) as refused:
+        engine.run("2008-Q3", "US", 0.3)
+    assert refused.value.refusal is Refusal.UNREPORTED_CAPITAL
 
 
 def test_named_chain_and_stability(engine):

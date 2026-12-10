@@ -1,7 +1,7 @@
 """Build the Relate store: banking systems, their quarterly standing, and who is exposed to whom.
 
 Direction is creditor to debtor throughout: (GB)-[:EXPOSURE]->(FR) means banks headquartered
-in the UK hold claims on French banks, so French distress travels back along that edge to GB.
+in the UK hold claims on banks located in France, so French distress travels back to GB.
 """
 
 from __future__ import annotations
@@ -16,15 +16,19 @@ import relate
 from contagium.observations import ALL_COUNTRIES, Observations, is_country
 from contagium.tiers import classify
 
-SECTORS = {
-    "A": "all",
-    "B": "banks",
-    "O": "official",
-    "F": "nonbank_financial",
-    "R": "nonbank_private",
+TOTAL_CLAIMS = ("U", "C", "A")
+INTERBANK = ("U", "C", "B")
+# Breakdowns kept for the latest quarter only, as properties of that quarter's CLAIM edge.
+LATEST_BREAKDOWN = {
+    "banks_usd_m": ("U", "C", "B"),
+    "official_usd_m": ("U", "C", "O"),
+    "nonbank_financial_usd_m": ("U", "C", "F"),
+    "nonbank_private_usd_m": ("U", "C", "R"),
+    "immediate_usd_m": ("F", "C", "A"),
+    "net_risk_transfer_usd_m": ("Q", "C", "A"),
+    "guarantees_usd_m": ("U", "W", "A"),
+    "commitments_usd_m": ("U", "X", "A"),
 }
-HISTORY_SLICES = [("U", "C", "A"), ("U", "C", "B")]
-LATEST_ONLY_SLICES = [("U", "C", "O"), ("U", "C", "F"), ("U", "C", "R"), ("F", "C", "A")]
 BATCH = 5_000
 
 
@@ -39,55 +43,47 @@ def _quarter_ordinal(quarter: str) -> int:
     return int(year) * 4 + int(q) - 1
 
 
-def equity_quarters(obs: Observations) -> list[str]:
-    return sorted(q for q in obs.quarters if obs.balance(q, "K"))
+def _cross_border(pairs: Iterable[tuple[str, str]]) -> Iterator[tuple[str, str]]:
+    return ((a, b) for a, b in pairs if a != b and is_country(a) and is_country(b))
 
 
 def build(obs: Observations, names: dict[str, str], path: Path) -> dict:
-    quarters = equity_quarters(obs)
+    quarters = sorted(obs.quarters)
     latest = quarters[-1]
-    db = relate.connect(str(path))
-    run = db.execute
 
-    run("CREATE INDEX jurisdiction_code IF NOT EXISTS FOR (j:Jurisdiction) ON (j.code)")
-    run("CREATE INDEX quarter_id IF NOT EXISTS FOR (q:Quarter) ON (q.id)")
-
-    reporters = set().union(*(obs.reporters(q) for q in quarters))
-    codes = sorted({c for c in names if is_country(c)} | reporters)
-    run(
-        "UNWIND $rows AS r CREATE (:Jurisdiction {code: r.code, name: r.name, reporter: r.reporter})",
-        {"rows": [{"code": c, "name": names.get(c, c), "reporter": c in reporters} for c in codes]},
-    )
-    run(
-        "UNWIND $rows AS r CREATE (:Quarter {id: r.id, ordinal: r.ordinal, latest: r.latest})",
-        {
-            "rows": [
-                {"id": q, "ordinal": _quarter_ordinal(q), "latest": q == latest} for q in quarters
-            ]
-        },
-    )
-
-    counts = {"quarters": len(quarters), "jurisdictions": len(codes)}
-    standing, exposure, missing, claims = [], [], [], []
+    quarter_rows, standing, exposure, missing, claims = [], [], [], [], []
     for q in quarters:
         tiers = classify(obs, q)
-        interbank = obs.slice(q, ("U", "C", "B"))
-        totals = {rep: v for (rep, cp), v in interbank.items() if cp == ALL_COUNTRIES}
+        interbank = obs.slice(q, INTERBANK)
+        assets = obs.balance(q, "F")
         core = sorted(code for code, t in tiers.items() if t.propagates)
+        quarter_rows.append(
+            {
+                "id": q,
+                "ordinal": _quarter_ordinal(q),
+                "latest": q == latest,
+                "core_systems": len(core),
+            }
+        )
         for code, tier in tiers.items():
-            if tier.refusal is None or tier.refusal.value != "NON_REPORTER":
-                standing.append(
-                    {
-                        "code": code,
-                        "quarter": q,
-                        "equity": tier.equity,
-                        "leverage": tier.leverage,
-                        "assets": obs.balance(q, "F").get(code),
-                        "tier": "core" if tier.propagates else "refused",
-                        "refusal": tier.refusal.value if tier.refusal else None,
-                        "interbank_total": totals.get(code),
-                    }
-                )
+            if tier.refusal is not None and tier.refusal.value == "NON_REPORTER":
+                continue
+            total = interbank.get((code, ALL_COUNTRIES))
+            standing.append(
+                {
+                    "code": code,
+                    "quarter": q,
+                    "equity": tier.equity,
+                    "assets": assets.get(code),
+                    "leverage": tier.leverage,
+                    "tier": "core" if tier.propagates else "refused",
+                    "refusal": tier.refusal.value if tier.refusal else None,
+                    # BIS world totals for domestic banks include claims on their own country
+                    "foreign_interbank": None
+                    if total is None
+                    else total - interbank.get((code, code), 0.0),
+                }
+            )
         for creditor in core:
             equity = tiers[creditor].equity
             for debtor in core:
@@ -97,78 +93,75 @@ def build(obs: Observations, names: dict[str, str], path: Path) -> dict:
                 if value is None:
                     missing.append({"a": creditor, "b": debtor, "quarter": q})
                 else:
+                    w = min(1.0, max(0.0, value) / equity)
                     exposure.append(
-                        {
-                            "a": creditor,
-                            "b": debtor,
-                            "quarter": q,
-                            "usd_m": value,
-                            "w": min(1.0, value / equity),
-                        }
-                    )
-        for key in HISTORY_SLICES + (LATEST_ONLY_SLICES if q == latest else []):
-            for (rep, cp), value in obs.slice(q, key).items():
-                if rep != cp and is_country(rep) and is_country(cp):
-                    claims.append(
-                        {
-                            "a": rep,
-                            "b": cp,
-                            "quarter": q,
-                            "usd_m": value,
-                            "basis": "guarantor" if key[0] == "U" else "immediate",
-                            "sector": SECTORS[key[2]],
-                        }
+                        {"a": creditor, "b": debtor, "quarter": q, "usd_m": value, "w": w}
                     )
 
-    transfers = [
-        {"a": rep, "b": cp, "quarter": latest, "usd_m": v}
-        for (rep, cp), v in obs.slice(latest, ("Q", "C", "A")).items()
-        if rep != cp and is_country(rep) and is_country(cp)
+        totals = obs.slice(q, TOTAL_CLAIMS)
+        edges = {pair: {"usd_m": totals[pair]} for pair in _cross_border(totals)}
+        if q == latest:
+            for prop, key in LATEST_BREAKDOWN.items():
+                values = obs.slice(q, key)
+                for pair in _cross_border(values):
+                    edges.setdefault(pair, {"usd_m": None})[prop] = values[pair]
+        claims.extend(
+            {"a": a, "b": b, "quarter": q, "props": props} for (a, b), props in edges.items()
+        )
+
+    reporters = {r["code"] for r in standing}
+    used = reporters | {c["a"] for c in claims} | {c["b"] for c in claims}
+    jurisdictions = [
+        {"code": c, "name": names.get(c, c), "reporter": c in reporters} for c in sorted(used)
     ]
 
+    db = relate.connect(str(path))
+    db.execute("CREATE INDEX jurisdiction_code IF NOT EXISTS FOR (j:Jurisdiction) ON (j.code)")
+    db.execute("CREATE INDEX quarter_id IF NOT EXISTS FOR (q:Quarter) ON (q.id)")
     statements = {
+        "jurisdictions": (
+            jurisdictions,
+            """UNWIND $rows AS r
+            CREATE (:Jurisdiction {code: r.code, name: r.name, reporter: r.reporter})""",
+        ),
+        "quarters": (
+            quarter_rows,
+            """UNWIND $rows AS r
+            CREATE (:Quarter {id: r.id, ordinal: r.ordinal, latest: r.latest,
+                core_systems: r.core_systems})""",
+        ),
         "standing": (
             standing,
-            """
-            UNWIND $rows AS r
+            """UNWIND $rows AS r
             MATCH (j:Jurisdiction {code: r.code}), (q:Quarter {id: r.quarter})
-            CREATE (j)-[:STANDING {quarter: r.quarter, equity_usd_m: r.equity, assets_usd_m: r.assets,
-                leverage: r.leverage, tier: r.tier, refusal: r.refusal,
-                interbank_total_usd_m: r.interbank_total}]->(q)""",
+            CREATE (j)-[:STANDING {quarter: r.quarter, equity_usd_m: r.equity,
+                assets_usd_m: r.assets, leverage: r.leverage, tier: r.tier, refusal: r.refusal,
+                foreign_interbank_usd_m: r.foreign_interbank}]->(q)""",
         ),
         "exposure": (
             exposure,
-            """
-            UNWIND $rows AS r
+            """UNWIND $rows AS r
             MATCH (a:Jurisdiction {code: r.a}), (b:Jurisdiction {code: r.b})
             CREATE (a)-[:EXPOSURE {quarter: r.quarter, usd_m: r.usd_m, w: r.w}]->(b)""",
         ),
         "missing": (
             missing,
-            """
-            UNWIND $rows AS r
+            """UNWIND $rows AS r
             MATCH (a:Jurisdiction {code: r.a}), (b:Jurisdiction {code: r.b})
             CREATE (a)-[:MISSING_INTERBANK {quarter: r.quarter}]->(b)""",
         ),
         "claims": (
             claims,
-            """
-            UNWIND $rows AS r
+            """UNWIND $rows AS r
             MATCH (a:Jurisdiction {code: r.a}), (b:Jurisdiction {code: r.b})
-            CREATE (a)-[:CLAIM {quarter: r.quarter, basis: r.basis, sector: r.sector,
-                usd_m: r.usd_m}]->(b)""",
-        ),
-        "risk_transfers": (
-            transfers,
-            """
-            UNWIND $rows AS r
-            MATCH (a:Jurisdiction {code: r.a}), (b:Jurisdiction {code: r.b})
-            CREATE (a)-[:NET_RISK_TRANSFER {quarter: r.quarter, usd_m: r.usd_m}]->(b)""",
+            CREATE (a)-[c:CLAIM {quarter: r.quarter}]->(b)
+            SET c += r.props""",
         ),
     }
+    counts = {}
     for name, (rows, cypher) in statements.items():
         for chunk in _batches(rows):
-            run(cypher, {"rows": chunk})
+            db.execute(cypher, {"rows": chunk})
         counts[name] = len(rows)
     db.close()
     return counts

@@ -24,9 +24,12 @@ def engine():
 
 @pytest.mark.parametrize("quarter,epicenter", CASES)
 def test_cypher_agrees_with_numpy(engine, quarter, epicenter):
-    codes, w = engine.exposure_matrix(quarter)
-    for variant, oracle in ((REVERBERATING, debtrank_reverberating), (SINGLE_PASS, debtrank)):
-        run = engine.run(quarter, epicenter, 0.3, variant=variant)
-        assert run.codes == codes
-        expected, _ = oracle(w, run.h0)
-        assert run.h == pytest.approx(expected, abs=1e-9)
+    for fails in (False, True):
+        if fails and engine.standing(quarter, epicenter)["tier"] != "core":
+            continue
+        for variant, oracle in ((REVERBERATING, debtrank_reverberating), (SINGLE_PASS, debtrank)):
+            run = engine.run(quarter, epicenter, 0.3, variant=variant, epicenter_fails=fails)
+            assert (epicenter in run.codes) == fails
+            assert run.h0.min() >= 0.0
+            expected, _ = oracle(run.w, run.h0)
+            assert run.h == pytest.approx(expected, abs=1e-9)

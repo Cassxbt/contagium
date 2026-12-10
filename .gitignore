@@ -13,3 +13,4 @@ web/dist/
 !.env.example
 cache/
 .DS_Store
+data/contagium.rl

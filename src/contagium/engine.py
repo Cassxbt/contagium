@@ -1,12 +1,12 @@
 """Contagion computed by Relate: first-round losses, DebtRank rounds, named chains, what-ifs.
 
-Every run that writes scratch state (distress per system, a severed exposure) happens inside
-one transaction that is rolled back, so the store on disk never changes.
+The store is only ever opened read-only, so it can sit behind a read-only MCP server while
+scenarios run. Each scenario copies one quarter's core exposure graph into an in-memory Relate
+database and runs the same Cypher there; severed links and distress never touch the file.
 """
 
 from __future__ import annotations
 
-from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -18,33 +18,56 @@ from contagium.tiers import Refusal
 
 REVERBERATING = "reverberating"
 SINGLE_PASS = "single_pass"
+VARIANTS = (SINGLE_PASS, REVERBERATING)
 TOLERANCE = 1e-12
 MAX_ROUNDS = 10_000
 
-# When the epicenter's own banks are assumed to fail, claims on them leave the haircut and
-# arrive instead through the exposure edge at full distress, so they are not counted twice.
+# Claims on all sectors can never be below claims on banks, so a confidential total is floored
+# at the interbank figure. When the epicenter's banks fail, claims on them leave the haircut and
+# arrive through the exposure edge at full distress instead, so nothing is counted twice.
+# Otherwise the epicenter is the source of the shock and takes no part in the network.
 FIRST_ROUND = """
 MATCH (i:Jurisdiction)-[s:STANDING {quarter: $q, tier: 'core'}]->()
-OPTIONAL MATCH (i)-[c:CLAIM {quarter: $q, basis: 'guarantor', sector: 'all'}]->(:Jurisdiction {code: $x})
-OPTIONAL MATCH (i)-[b:CLAIM {quarter: $q, basis: 'guarantor', sector: 'banks'}]->(:Jurisdiction {code: $x})
-WITH i, s,
-     CASE WHEN c IS NULL THEN 0.0 ELSE c.usd_m END
-       - CASE WHEN $fails AND b IS NOT NULL THEN b.usd_m ELSE 0.0 END AS exposed
-WITH i, s, CASE WHEN $fails AND i.code = $x THEN 1.0 ELSE $shock * exposed / s.equity_usd_m END AS loss
+WHERE $fails OR i.code <> $x
+OPTIONAL MATCH (i)-[c:CLAIM {quarter: $q}]->(:Jurisdiction {code: $x})
+OPTIONAL MATCH (i)-[b:EXPOSURE {quarter: $q}]->(:Jurisdiction {code: $x})
+WITH i, s, coalesce(c.usd_m, 0.0) AS total, coalesce(b.usd_m, 0.0) AS banks
+WITH i, s, CASE WHEN total < banks THEN banks ELSE total END
+              - CASE WHEN $fails THEN banks ELSE 0.0 END AS exposed
+WITH i, s, CASE WHEN i.code = $x THEN 1.0
+                WHEN exposed <= 0.0 THEN 0.0
+                ELSE $shock * exposed / s.equity_usd_m END AS loss
 RETURN i.code AS code, s.equity_usd_m AS equity, CASE WHEN loss > 1.0 THEN 1.0 ELSE loss END AS h0
 ORDER BY code
 """
 
-SEED = """
-UNWIND $rows AS r
-MATCH (i:Jurisdiction {code: r.code})
-SET i.h = r.h0, i.h_prev = 0.0, i.h0 = r.h0, i.equity = r.equity,
-    i.state = CASE WHEN r.h0 > 0 THEN 'D' ELSE 'U' END
+CORE_EXPOSURES = """
+MATCH (a:Jurisdiction)-[e:EXPOSURE {quarter: $q}]->(b:Jurisdiction)
+RETURN a.code AS a, b.code AS b, e.w AS w
 """
 
+SCRATCH_NODES = """
+UNWIND $rows AS r
+CREATE (:System {code: r.code, equity: r.equity, h0: r.h0, h: r.h0, h_prev: 0.0,
+                 state: CASE WHEN r.h0 > 0 THEN 'D' ELSE 'U' END})
+"""
+
+SCRATCH_EDGES = """
+UNWIND $rows AS r
+MATCH (a:System {code: r.a}), (b:System {code: r.b})
+CREATE (a)-[:EXPOSURE {w: r.w}]->(b)
+"""
+
+SEVER = """
+MATCH (:System {code: $a})-[e:EXPOSURE]->(:System {code: $b})
+DELETE e
+"""
+
+# Every system reads its neighbours' distress before any system writes, so a round is one
+# synchronous step of the recursion and not a sequential sweep.
 REVERBERATE = """
-MATCH (i:Jurisdiction) WHERE i.h IS NOT NULL
-OPTIONAL MATCH (i)-[e:EXPOSURE {quarter: $q}]->(j:Jurisdiction)
+MATCH (i:System)
+OPTIONAL MATCH (i)-[e:EXPOSURE]->(j:System)
 WITH i, sum(CASE WHEN e IS NULL THEN 0.0 ELSE e.w * (j.h - j.h_prev) END) AS increment
 WITH collect({node: i, increment: increment}) AS updates
 UNWIND updates AS u
@@ -54,8 +77,8 @@ RETURN max(abs(i.h - i.h_prev)) AS change
 """
 
 SINGLE_PASS_SPREAD = """
-MATCH (i:Jurisdiction) WHERE i.h IS NOT NULL
-OPTIONAL MATCH (i)-[e:EXPOSURE {quarter: $q}]->(j:Jurisdiction {state: 'D'})
+MATCH (i:System)
+OPTIONAL MATCH (i)-[e:EXPOSURE]->(j:System {state: 'D'})
 WITH i, sum(CASE WHEN e IS NULL THEN 0.0 ELSE e.w * j.h END) AS increment
 WITH collect({node: i, increment: increment}) AS updates
 UNWIND updates AS u
@@ -64,7 +87,7 @@ SET i.h_next = CASE WHEN i.h + increment > 1.0 THEN 1.0 ELSE i.h + increment END
 """
 
 SINGLE_PASS_ADVANCE = """
-MATCH (i:Jurisdiction) WHERE i.h IS NOT NULL
+MATCH (i:System)
 WITH i, i.state AS before, i.h_next AS next
 SET i.state = CASE WHEN before = 'D' THEN 'I' WHEN before = 'U' AND next > 0 THEN 'D' ELSE before END,
     i.h = next
@@ -72,36 +95,44 @@ RETURN count(CASE WHEN i.state = 'D' THEN 1 END) AS spreading
 """
 
 RESULT = """
-MATCH (i:Jurisdiction) WHERE i.h IS NOT NULL
+MATCH (i:System)
 RETURN i.code AS code, i.equity AS equity, i.h0 AS h0, i.h AS h ORDER BY code
 """
 
+# A chain's weight is the first-order share of the target's distress that arrives along it:
+# the product of exposure weights times the last system's own first-round hit.
 CHAINS = """
 MATCH p = (t:Jurisdiction {code: $target})((a)-[es:EXPOSURE WHERE es.quarter = $q]->(b)){0,3}(m:Jurisdiction)
-WHERE m.code <> $x
-MATCH (m)-[c:CLAIM {quarter: $q, basis: 'guarantor', sector: 'all'}]->(:Jurisdiction {code: $x})
-MATCH (m)-[s:STANDING {quarter: $q, tier: 'core'}]->()
-WITH p, es, $shock * c.usd_m / s.equity_usd_m AS loss
-WITH [n IN nodes(p) | n.code] + [$x] AS chain, size(es) AS hops,
-     reduce(acc = 1.0, e IN es | acc * e.w) * CASE WHEN loss > 1.0 THEN 1.0 ELSE loss END AS distress
-RETURN chain, hops, distress ORDER BY distress DESC LIMIT $limit
+WHERE none(n IN nodes(p) WHERE n.code = $x)
+  AND all(n IN nodes(p) WHERE single(k IN nodes(p) WHERE k = n))
+  AND none(i IN range(0, size(es) - 1) WHERE [a[i].code, b[i].code] IN $sever)
+  AND $h0[m.code] IS NOT NULL
+OPTIONAL MATCH (m)-[last:EXPOSURE {quarter: $q}]->(:Jurisdiction {code: $x})
+WITH p, es, $h0[m.code] + CASE WHEN $fails AND last IS NOT NULL
+                               AND NOT [m.code, $x] IN $sever THEN last.w ELSE 0.0 END AS hit
+WITH [n IN nodes(p) | n.code] + [$x] AS chain, size(es) AS interbank_hops,
+     reduce(acc = 1.0, e IN es | acc * e.w) * CASE WHEN hit > 1.0 THEN 1.0 ELSE hit END AS distress
+WHERE distress > 0
+RETURN chain, interbank_hops, distress ORDER BY distress DESC LIMIT $limit
 """
 
-SEVER = """
-MATCH (:Jurisdiction {code: $a})-[e:EXPOSURE {quarter: $q}]->(:Jurisdiction {code: $b})
-DELETE e
-RETURN count(*) AS severed
+CYCLES = """
+MATCH (a:Jurisdiction)-[e1:EXPOSURE {quarter: $q}]->(b:Jurisdiction)
+      -[e2:EXPOSURE {quarter: $q}]->(c:Jurisdiction)-[e3:EXPOSURE {quarter: $q}]->(a)
+WHERE a.code < b.code AND a.code < c.code
+RETURN [a.code, b.code, c.code, a.code] AS cycle, e1.w * e2.w * e3.w AS loop_gain
+ORDER BY loop_gain DESC LIMIT $limit
 """
 
-EXPOSURES = """
-MATCH (a:Jurisdiction)-[e:EXPOSURE {quarter: $q}]->(b:Jurisdiction)
-RETURN a.code AS a, b.code AS b, e.w AS w
-"""
+QUARTER = "MATCH (q:Quarter {id: $q}) RETURN q.core_systems AS core_systems"
 
 STANDING = """
 MATCH (j:Jurisdiction {code: $code})
 OPTIONAL MATCH (j)-[s:STANDING {quarter: $q}]->()
-RETURN j.reporter AS reporter, s.tier AS tier, s.refusal AS refusal, s.leverage AS leverage
+RETURN j.code AS code, j.name AS name,
+       CASE WHEN s IS NULL THEN 'refused' ELSE s.tier END AS tier,
+       CASE WHEN s IS NULL THEN 'NON_REPORTER' ELSE s.refusal END AS refusal,
+       s.equity_usd_m AS equity_usd_m, s.assets_usd_m AS assets_usd_m, s.leverage AS leverage
 """
 
 
@@ -120,6 +151,7 @@ class Run:
     equity: np.ndarray
     h0: np.ndarray
     h: np.ndarray
+    w: np.ndarray
     rounds: int
     severed: list[tuple[str, str]] = field(default_factory=list)
     epicenter_fails: bool = False
@@ -143,23 +175,49 @@ class Run:
         return float(self.h0[i]), float(self.h[i])
 
 
+def _matrix(codes: list[str], edges: list[dict]) -> np.ndarray:
+    index = {c: i for i, c in enumerate(codes)}
+    w = np.zeros((len(codes), len(codes)))
+    for e in edges:
+        if e["a"] in index and e["b"] in index:
+            w[index[e["a"]], index[e["b"]]] = e["w"]
+    return w
+
+
 class Engine:
     def __init__(self, path: Path):
         self.path = Path(path)
 
-    @contextmanager
-    def _scratch(self):
-        """A writable connection whose only transaction is always rolled back."""
-        db = relate.connect(str(self.path))
-        db.autocommit = False
+    def _query(self, cypher: str, params: dict) -> list[dict]:
+        db = relate.connect(str(self.path), read_only=True)
         try:
-            yield db
+            return db.execute(cypher, params).fetchall()
         finally:
-            db.rollback()
             db.close()
 
-    def _read(self):
-        return relate.connect(str(self.path), read_only=True)
+    def _check_quarter(self, quarter: str) -> None:
+        rows = self._query(QUARTER, {"q": quarter})
+        if not rows:
+            raise ValueError(f"no BIS quarter {quarter} in the store")
+        if rows[0]["core_systems"] == 0:
+            raise ChannelRefused(
+                Refusal.UNREPORTED_CAPITAL,
+                f"no reporting system published capital in {quarter}; "
+                "the BIS capital series begins in 2013-Q4",
+            )
+
+    def _first_round(self, quarter: str, epicenter: str, shock: float, fails: bool) -> list[dict]:
+        standing = self.standing(quarter, epicenter)
+        if standing is None:
+            raise ValueError(f"unknown jurisdiction {epicenter}")
+        if fails and standing["tier"] != "core":
+            raise ChannelRefused(
+                Refusal(standing["refusal"]),
+                f"{epicenter}'s banking system cannot be failed in {quarter}",
+            )
+        return self._query(
+            FIRST_ROUND, {"q": quarter, "x": epicenter, "shock": shock, "fails": fails}
+        )
 
     def run(
         self,
@@ -170,43 +228,52 @@ class Engine:
         variant: str = REVERBERATING,
         epicenter_fails: bool = False,
     ) -> Run:
-        sever = sever or []
-        codes, w = self.exposure_matrix(quarter)
+        if variant not in VARIANTS:
+            raise ValueError(f"variant must be one of {VARIANTS}")
+        if not 0.0 < shock <= 1.0:
+            raise ValueError("shock is a haircut between 0 and 1")
+        sever = [tuple(pair) for pair in sever or []]
+        self._check_quarter(quarter)
+        seed = self._first_round(quarter, epicenter, shock, epicenter_fails)
+        codes = [r["code"] for r in seed]
+        edges = [
+            e
+            for e in self._query(CORE_EXPOSURES, {"q": quarter})
+            if e["a"] in codes and e["b"] in codes
+        ]
+        present = {(e["a"], e["b"]) for e in edges}
+        for pair in sever:
+            if pair not in present:
+                raise ValueError(f"no exposure from {pair[0]} to {pair[1]} in {quarter}")
+        w = _matrix(codes, [e for e in edges if (e["a"], e["b"]) not in sever])
         rho = spectral_radius(w)
         if rho >= 1.0:
             raise ChannelRefused(
                 Refusal.UNSTABLE_CHANNEL, f"spectral radius {rho:.3f} in {quarter}"
             )
-        if epicenter_fails and epicenter not in codes:
-            raise ValueError(f"{epicenter} has no propagating banking system in {quarter}")
-        with self._scratch() as db:
+
+        db = relate.connect(":memory:")
+        try:
+            db.execute(SCRATCH_NODES, {"rows": seed})
+            db.execute(SCRATCH_EDGES, {"rows": edges})
             for a, b in sever:
-                db.execute(SEVER, {"q": quarter, "a": a, "b": b})
-            seed = db.execute(
-                FIRST_ROUND,
-                {
-                    "q": quarter,
-                    "x": epicenter,
-                    "shock": shock,
-                    "fails": epicenter_fails,
-                },
-            ).fetchall()
-            db.execute(SEED, {"rows": seed})
+                db.execute(SEVER, {"a": a, "b": b})
             rounds = 1
             while rounds < MAX_ROUNDS:
                 if variant == REVERBERATING:
-                    change = db.execute(REVERBERATE, {"q": quarter}).fetchall()[0]["change"]
-                    if change < TOLERANCE:
+                    if db.execute(REVERBERATE).fetchall()[0]["change"] < TOLERANCE:
                         break
                 else:
-                    db.execute(SINGLE_PASS_SPREAD, {"q": quarter})
-                    spreading = db.execute(SINGLE_PASS_ADVANCE).fetchall()[0]["spreading"]
-                    if spreading == 0:
+                    db.execute(SINGLE_PASS_SPREAD)
+                    if db.execute(SINGLE_PASS_ADVANCE).fetchall()[0]["spreading"] == 0:
                         break
                 rounds += 1
             else:
                 raise RuntimeError(f"distress did not settle within {MAX_ROUNDS} rounds")
             rows = db.execute(RESULT).fetchall()
+        finally:
+            db.close()
+
         return Run(
             quarter,
             epicenter,
@@ -215,6 +282,7 @@ class Engine:
             equity=np.array([r["equity"] for r in rows]),
             h0=np.array([r["h0"] for r in rows]),
             h=np.array([r["h"] for r in rows]),
+            w=w,
             rounds=rounds,
             severed=sever,
             epicenter_fails=epicenter_fails,
@@ -235,43 +303,53 @@ class Engine:
         )
 
     def chains(
-        self, quarter: str, epicenter: str, shock: float, target: str, limit: int = 10
+        self,
+        quarter: str,
+        epicenter: str,
+        shock: float,
+        target: str,
+        sever: list[tuple[str, str]] | None = None,
+        epicenter_fails: bool = False,
+        limit: int = 10,
     ) -> list[dict]:
-        db = self._read()
-        try:
-            return db.execute(
-                CHAINS,
-                {
-                    "q": quarter,
-                    "x": epicenter,
-                    "shock": shock,
-                    "target": target,
-                    "limit": limit,
-                },
-            ).fetchall()
-        finally:
-            db.close()
+        """Simple routes from the target to the epicenter, strongest first, epicenter avoided."""
+        self._check_quarter(quarter)
+        standing = self.standing(quarter, target)
+        if standing is None:
+            raise ValueError(f"unknown jurisdiction {target}")
+        if standing["tier"] != "core":
+            raise ChannelRefused(
+                Refusal(standing["refusal"]), f"{target} does not propagate in {quarter}"
+            )
+        seed = self._first_round(quarter, epicenter, shock, epicenter_fails)
+        h0 = {r["code"]: r["h0"] for r in seed if r["code"] != epicenter}
+        return self._query(
+            CHAINS,
+            {
+                "q": quarter,
+                "x": epicenter,
+                "target": target,
+                "h0": h0,
+                "fails": epicenter_fails,
+                "sever": [list(pair) for pair in sever or []],
+                "limit": limit,
+            },
+        )
+
+    def cycles(self, quarter: str, limit: int = 10) -> list[dict]:
+        """Three-way loops of exposure, ranked by the product of their weights."""
+        self._check_quarter(quarter)
+        return self._query(CYCLES, {"q": quarter, "limit": limit})
 
     def exposure_matrix(self, quarter: str) -> tuple[list[str], np.ndarray]:
-        db = self._read()
-        try:
-            edges = db.execute(EXPOSURES, {"q": quarter}).fetchall()
-        finally:
-            db.close()
+        edges = self._query(CORE_EXPOSURES, {"q": quarter})
         codes = sorted({e["a"] for e in edges} | {e["b"] for e in edges})
-        index = {c: i for i, c in enumerate(codes)}
-        w = np.zeros((len(codes), len(codes)))
-        for e in edges:
-            w[index[e["a"]], index[e["b"]]] = e["w"]
-        return codes, w
+        return codes, _matrix(codes, edges)
 
     def stability(self, quarter: str) -> float:
+        self._check_quarter(quarter)
         return spectral_radius(self.exposure_matrix(quarter)[1])
 
     def standing(self, quarter: str, code: str) -> dict | None:
-        db = self._read()
-        try:
-            rows = db.execute(STANDING, {"q": quarter, "code": code}).fetchall()
-        finally:
-            db.close()
+        rows = self._query(STANDING, {"q": quarter, "code": code})
         return rows[0] if rows else None

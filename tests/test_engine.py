@@ -2,33 +2,44 @@ import numpy as np
 import pytest
 import relate
 
-from contagium.engine import SINGLE_PASS, Engine
+from contagium.engine import SINGLE_PASS, ChannelRefused, Engine
 from contagium.observations import Observations
 from contagium.oracle import debtrank, debtrank_reverberating
 from contagium.store import build
+from contagium.tiers import Refusal
 
 Q = "2026-Q2"
+OLD = "2008-Q3"
 NAMES = {"AA": "Alpha", "BB": "Beta", "CC": "Gamma", "XX": "Epicenter", "NL": "Holland"}
+
+
+def network(*rows):
+    obs = Observations()
+    for quarter, rep, basis, pos, sector, cp, value in rows:
+        obs.add(quarter, rep, basis, pos, sector, cp, value)
+    return obs
+
+
+def capital(code, equity=100, assets=1_500):
+    return [(Q, code, "F", "K", "A", "5J", equity), (Q, code, "F", "F", "A", "5J", assets)]
 
 
 @pytest.fixture(scope="module")
 def store(tmp_path_factory):
-    obs = Observations()
-    rows = [
-        # equity 100 and assets 1,500 for each core system
-        *[(c, "F", "K", "A", "5J", 100) for c in ("AA", "BB", "CC", "NL")],
-        *[(c, "F", "F", "A", "5J", 1_500) for c in ("AA", "BB", "CC", "NL")],
+    obs = network(
+        *[row for c in ("AA", "BB", "CC", "NL") for row in capital(c)],
         # AA lends 50 to BB, BB lends 50 to CC, CC lends 40 to AA: a 3-cycle
-        ("AA", "U", "C", "B", "BB", 50),
-        ("BB", "U", "C", "B", "CC", 50),
-        ("CC", "U", "C", "B", "AA", 40),
-        # only CC holds claims on the epicenter
-        ("CC", "U", "C", "A", "XX", 200),
+        (Q, "AA", "U", "C", "B", "BB", 50),
+        (Q, "BB", "U", "C", "B", "CC", 50),
+        (Q, "CC", "U", "C", "B", "AA", 40),
+        # only CC holds claims on the epicenter; BB reports a negative claim, as BIS sometimes does
+        (Q, "CC", "U", "C", "A", "XX", 200),
+        (Q, "BB", "U", "C", "A", "XX", -30),
         # NL reports claims but no interbank breakdown
-        ("NL", "U", "C", "A", "XX", 300),
-    ]
-    for rep, basis, pos, sector, cp, value in rows:
-        obs.add(Q, rep, basis, pos, sector, cp, value)
+        (Q, "NL", "U", "C", "A", "XX", 300),
+        # a quarter from before any capital was published
+        (OLD, "AA", "U", "C", "A", "XX", 10),
+    )
     path = tmp_path_factory.mktemp("store") / "test.rl"
     counts = build(obs, NAMES, path)
     assert counts["exposure"] == 3
@@ -36,39 +47,88 @@ def store(tmp_path_factory):
 
 
 def test_cypher_matches_the_oracle_for_both_variants(store):
-    codes, w = store.exposure_matrix(Q)
     for variant, oracle in (("reverberating", debtrank_reverberating), (SINGLE_PASS, debtrank)):
         run = store.run(Q, "XX", 0.3, variant=variant)
-        assert run.codes == codes
-        expected, _ = oracle(w, run.h0)
+        expected, _ = oracle(run.w, run.h0)
         assert run.h == pytest.approx(expected, abs=1e-12)
-    assert store.run(Q, "XX", 0.3).of("CC")[0] == pytest.approx(0.6)
-
-
-def test_refused_systems_never_propagate(store):
     run = store.run(Q, "XX", 0.3)
-    assert "NL" not in run.codes
+    assert run.of("CC")[0] == pytest.approx(0.6)
+    assert run.of("BB")[0] == 0.0
+
+
+def test_the_epicenter_sits_outside_the_network_unless_it_fails(store):
+    assert "AA" not in store.run(Q, "AA", 0.3).codes
+    failing = store.run(Q, "AA", 0.3, epicenter_fails=True)
+    assert failing.of("AA") == (1.0, 1.0)
+    # CC's 40 in claims on AA's banks arrive through the edge, not through the haircut
+    assert failing.of("CC")[0] == 0.0
+    assert failing.of("CC")[1] == pytest.approx(0.4)
+
+
+def test_refusals(store):
+    assert "NL" not in store.run(Q, "XX", 0.3).codes
     assert store.standing(Q, "NL")["refusal"] == "MISSING_INTERBANK_BREAKDOWN"
+    assert store.standing(Q, "XX")["refusal"] == "NON_REPORTER"
+    with pytest.raises(ChannelRefused) as old:
+        store.run(OLD, "XX", 0.3)
+    assert old.value.refusal is Refusal.UNREPORTED_CAPITAL
+    with pytest.raises(ChannelRefused):
+        store.run(Q, "NL", 0.3, epicenter_fails=True)
+    with pytest.raises(ChannelRefused):
+        store.chains(Q, "XX", 0.3, "NL")
 
 
-def test_chains_name_the_route_and_sum_its_weights(store):
-    chains = {tuple(c["chain"]): c["distress"] for c in store.chains(Q, "XX", 0.3, "AA")}
-    assert chains[("AA", "BB", "CC", "XX")] == pytest.approx(0.5 * 0.5 * 0.6)
+@pytest.mark.parametrize(
+    "args,kwargs",
+    [
+        (("2099-Q1", "XX", 0.3), {}),
+        ((Q, "ZZ", 0.3), {}),
+        ((Q, "XX", -0.5), {}),
+        ((Q, "XX", 0.3), {"variant": "reverberate"}),
+        ((Q, "XX", 0.3), {"sever": [("AA", "CC")]}),
+    ],
+)
+def test_bad_scenarios_are_rejected(store, args, kwargs):
+    with pytest.raises(ValueError):
+        store.run(*args, **kwargs)
 
 
-def test_ring_fence_runs_in_a_transaction_that_leaves_the_store_unchanged(store):
-    base = store.run(Q, "XX", 0.3)
-    fenced = store.run(Q, "XX", 0.3, sever=[("BB", "CC")])
+def test_unstable_channel_is_refused(tmp_path):
+    obs = network(
+        *capital("AA"),
+        *capital("BB"),
+        (Q, "AA", "U", "C", "B", "BB", 100),
+        (Q, "BB", "U", "C", "B", "AA", 100),
+        (Q, "AA", "U", "C", "A", "XX", 10),
+    )
+    build(obs, NAMES, tmp_path / "unstable.rl")
+    with pytest.raises(ChannelRefused) as refused:
+        Engine(tmp_path / "unstable.rl").run(Q, "XX", 0.3)
+    assert refused.value.refusal is Refusal.UNSTABLE_CHANNEL
+
+
+def test_chains_are_simple_avoid_the_epicenter_and_respect_severed_links(store):
+    chains = {tuple(c["chain"]): c for c in store.chains(Q, "XX", 0.3, "AA")}
+    assert chains[("AA", "BB", "CC", "XX")]["distress"] == pytest.approx(0.5 * 0.5 * 0.6)
+    assert chains[("AA", "BB", "CC", "XX")]["interbank_hops"] == 2
+    for chain in chains:
+        assert len(set(chain)) == len(chain) and "XX" not in chain[:-1]
+    assert store.chains(Q, "XX", 0.3, "AA", sever=[("BB", "CC")]) == []
+
+
+def test_the_store_is_only_read_while_scenarios_run(store):
+    reader = relate.connect(str(store.path), read_only=True)
+    try:
+        base = store.run(Q, "XX", 0.3)
+        fenced = store.run(Q, "XX", 0.3, sever=[("BB", "CC")])
+        edges = reader.execute("MATCH ()-[e:EXPOSURE]->() RETURN count(e) AS n").fetchall()
+    finally:
+        reader.close()
     assert fenced.of("BB")[1] == 0 and base.of("BB")[1] > 0
-    db = relate.connect(str(store.path), read_only=True)
-    edges = db.execute("MATCH ()-[e:EXPOSURE]->() RETURN count(e) AS n").fetchall()[0]["n"]
-    scratch = db.execute(
-        "MATCH (j:Jurisdiction) WHERE j.h IS NOT NULL RETURN count(j) AS n"
-    ).fetchall()
-    db.close()
-    assert edges == 3 and scratch[0]["n"] == 0
+    assert edges[0]["n"] == 3
 
 
-def test_stability_is_the_spectral_radius_of_the_exposure_graph(store):
+def test_cycles_and_stability(store):
+    assert store.cycles(Q) == [{"cycle": ["AA", "BB", "CC", "AA"], "loop_gain": pytest.approx(0.1)}]
     assert store.stability(Q) == pytest.approx((0.5 * 0.5 * 0.4) ** (1 / 3))
     assert np.isfinite(store.stability(Q))
