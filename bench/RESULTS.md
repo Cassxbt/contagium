@@ -45,3 +45,18 @@ The runs were made from frozen commit `f3731ee`, as recorded in `runs/manifest.j
 
 - **The task description gives the control arm the whole model.** That is the most favourable condition for it, chosen so that a graph win could not be blamed on missing information. It is also the least realistic: an analyst asking these questions would not usually supply the method.
 - **One model, one effort level, and 3 runs per question.**
+
+## Addendum: an independent review of this experiment
+
+An independent review read all 90 transcripts and re-ran the scorer on perturbed answers. Its findings are reproduced here; the scores above are unchanged.
+
+- **The refusal-reason check is too loose.** Keyword matching accepts reasons naming the wrong gap on `refuse-4` (12 of 18 test cases) and `refuse-1` (7 of 18), so "Refusal names the gap 15/15" says little for those two.
+- **The grounding check is too lenient.** With 75 to 99 numbers per transcript, the unit-scale allowances and the 0.5% slack accepted deliberately wrong numbers 11 to 18% of the time.
+- **Free text is not scored.** At least 6 of the 90 runs state something false while scoring correct, 3 in each arm. Examples: naming leverage as the reason the Netherlands is excluded, or calling 2026-Q2 the second-highest spectral radius when it ranks third.
+- **Part of the control arm's extra steps came from the harness.**
+  - 17 of the 45 control runs had a failed tool call, 19 failures in all. 15 were caused by the Python tool starting a fresh interpreter on every call, and 3 by pandas not being installed.
+  - Without those failures the control averages 3.3 tool calls per run, against 3.8.
+- **The questions mirrored the task description one to one.** Every question corresponds to a definition written out in `TASK.md`. The answer formats of the refusal questions also gave the refusal away ("or null if it cannot be computed").
+- **The gold answers check out independently.** All 15 were reproduced by a separate numpy implementation.
+
+The second experiment addresses each of these.
