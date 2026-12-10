@@ -80,10 +80,11 @@ def build(obs: Observations, names: dict[str, str], path: Path) -> dict:
                     "leverage": tier.leverage,
                     "tier": "core" if tier.propagates else "refused",
                     "refusal": tier.refusal.value if tier.refusal else None,
-                    # BIS world totals for domestic banks include claims on their own country
+                    # BIS world totals for domestic banks include claims on their own country;
+                    # without the domestic figure the foreign part is unknown, not the total
                     "foreign_interbank": None
-                    if total is None
-                    else total - interbank.get((code, code), 0.0),
+                    if total is None or (code, code) not in interbank
+                    else total - interbank[(code, code)],
                 }
             )
         for creditor in core:

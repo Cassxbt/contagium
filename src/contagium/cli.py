@@ -69,7 +69,7 @@ def run(args: argparse.Namespace) -> dict:
         "first_round_usd_m": low.direct_usd_m,
         "single_pass_usd_m": low.total_usd_m,
         "reverberating_usd_m": high.total_usd_m,
-        "lower_bounds": low.lower_bounds,
+        "coverage": low.coverage,
         "systems": {
             code: {"first_round": low.h0[i], "single_pass": low.h[i], "reverberating": high.h[i]}
             for i, code in enumerate(low.codes)
@@ -88,11 +88,21 @@ def run(args: argparse.Namespace) -> dict:
         print(
             f"  {code:6} {h['first_round']:7.2%} {h['single_pass']:12.2%} {h['reverberating']:14.2%}"
         )
-    for bound in low.lower_bounds:
+    coverage = low.coverage
+    for bound in coverage["confidential_totals"]:
         basis = (
             "its interbank claims" if bound["used"] == "interbank claims" else "nothing measurable"
         )
         print(f"  {bound['code']}: total claims confidential, counted {basis}; its loss is a floor")
+    if coverage["missing_interbank_links"]:
+        count = len(coverage["missing_interbank_links"])
+        print(f"  {count} interbank links in this network are unpublished")
+    if coverage["no_claims_published"]:
+        unpublished = ", ".join(coverage["no_claims_published"])
+        print(f"  no claims published by {unpublished}: counted as zero")
+    for held in coverage["excluded_holders"]:
+        amount = _billions(held["claims_usd_m"]) if held["claims_usd_m"] else "claims"
+        print(f"  {held['code']} holds {amount} but is outside the model ({held['refusal']})")
     return result
 
 

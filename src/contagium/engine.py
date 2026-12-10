@@ -129,6 +129,22 @@ RETURN [a.code, b.code, c.code, a.code] AS cycle, e1.w * e2.w * e3.w AS loop_gai
 ORDER BY loop_gain DESC LIMIT $limit
 """
 
+# Everyone else who reports claims on the epicenter, so a result can say what it leaves out.
+HOLDERS = """
+MATCH (i:Jurisdiction)-[s:STANDING {quarter: $q}]->()
+WHERE i.code <> $x
+OPTIONAL MATCH (i)-[c:CLAIM {quarter: $q}]->(:Jurisdiction {code: $x})
+RETURN i.code AS code, s.tier AS tier, s.refusal AS refusal, c IS NOT NULL AS has_claim,
+       c.usd_m AS usd_m, c.banks_usd_m AS banks_usd_m
+ORDER BY code
+"""
+
+MISSING_LINKS = """
+MATCH (a:Jurisdiction)-[:MISSING_INTERBANK {quarter: $q}]->(b:Jurisdiction)
+WHERE a.code IN $codes AND b.code IN $codes
+RETURN a.code AS creditor, b.code AS debtor ORDER BY creditor, debtor
+"""
+
 QUARTER = "MATCH (q:Quarter {id: $q}) RETURN q.core_systems AS core_systems"
 LATEST_QUARTER = "MATCH (q:Quarter {latest: true}) RETURN q.id AS id"
 
@@ -161,8 +177,12 @@ class Run:
     rounds: int
     severed: list[tuple[str, str]] = field(default_factory=list)
     epicenter_fails: bool = False
-    # creditors whose total claims on the epicenter are confidential, so their loss is a floor
-    lower_bounds: list[dict] = field(default_factory=list)
+    coverage: dict = field(default_factory=dict)
+
+    @property
+    def lower_bounds(self) -> list[dict]:
+        """Creditors whose total claims on the epicenter are confidential: their loss is a floor."""
+        return self.coverage.get("confidential_totals", [])
 
     @property
     def _foreign(self) -> np.ndarray:
@@ -220,6 +240,30 @@ def _lower_bounds(seed: list[dict], epicenter: str) -> list[dict]:
     ]
 
 
+def _coverage(seed: list[dict], holders: list[dict], missing: list[dict], epicenter: str) -> dict:
+    modelled = {r["code"] for r in seed}
+    excluded = [
+        {
+            "code": h["code"],
+            "refusal": h["refusal"],
+            "claims_usd_m": h["usd_m"] if h["usd_m"] is not None else h["banks_usd_m"],
+        }
+        for h in holders
+        if h["tier"] != "core" and h["has_claim"]
+    ]
+    unpublished = sorted(h["code"] for h in holders if h["code"] in modelled and not h["has_claim"])
+    confidential = _lower_bounds(seed, epicenter)
+    links = [[m["creditor"], m["debtor"]] for m in missing]
+    return {
+        "systems_modelled": sorted(modelled - {epicenter}),
+        "missing_interbank_links": links,
+        "confidential_totals": confidential,
+        "no_claims_published": unpublished,
+        "excluded_holders": excluded,
+        "complete": not (links or confidential or unpublished or excluded),
+    }
+
+
 class Engine:
     def __init__(self, path: Path):
         self.path = Path(path)
@@ -258,7 +302,7 @@ class Engine:
         shock: float,
         sever: list[tuple[str, str]],
         fails: bool,
-    ) -> Iterator[tuple[relate.Connection, list[dict], np.ndarray]]:
+    ) -> Iterator[tuple[relate.Connection, dict, np.ndarray]]:
         """One quarter's core exposure graph in memory, seeded with first-round distress."""
         if not 0.0 < shock <= 1.0:
             raise ValueError("shock is a haircut between 0 and 1")
@@ -296,7 +340,13 @@ class Engine:
             db.execute(SCRATCH_EDGES, {"rows": edges})
             for a, b in sever:
                 db.execute(SEVER, {"a": a, "b": b})
-            yield db, seed, w
+            coverage = _coverage(
+                seed,
+                self._query(HOLDERS, {"q": quarter, "x": epicenter}),
+                self._query(MISSING_LINKS, {"q": quarter, "codes": codes}),
+                epicenter,
+            )
+            yield db, coverage, w
         finally:
             db.close()
 
@@ -312,7 +362,7 @@ class Engine:
         if variant not in VARIANTS:
             raise ValueError(f"variant must be one of {VARIANTS}")
         epicenter, sever = epicenter.upper(), _pairs(sever)
-        with self._scenario(quarter, epicenter, shock, sever, epicenter_fails) as (db, seed, w):
+        with self._scenario(quarter, epicenter, shock, sever, epicenter_fails) as (db, coverage, w):
             rounds = 1
             for _ in range(MAX_ROUNDS):
                 if variant == REVERBERATING:
@@ -341,7 +391,7 @@ class Engine:
             rounds=rounds,
             severed=sever,
             epicenter_fails=epicenter_fails,
-            lower_bounds=_lower_bounds(seed, epicenter),
+            coverage=coverage,
         )
 
     def band(
@@ -358,7 +408,7 @@ class Engine:
             self.run(quarter, epicenter, shock, sever, REVERBERATING, epicenter_fails),
         )
 
-    def chains(
+    def explain(
         self,
         quarter: str,
         epicenter: str,
@@ -367,8 +417,9 @@ class Engine:
         sever: list[tuple[str, str]] | None = None,
         epicenter_fails: bool = False,
         limit: int = 10,
-    ) -> list[dict]:
-        """Simple routes from the target to the epicenter, strongest first, epicenter avoided."""
+    ) -> dict:
+        """Simple routes from the target to the epicenter, strongest first, epicenter avoided,
+        with the scenario's coverage."""
         epicenter, target = epicenter.upper(), target.upper()
         _check_limit(limit)
         if target == epicenter:
@@ -381,9 +432,24 @@ class Engine:
             raise ChannelRefused(
                 Refusal(standing["refusal"]), f"{target} does not propagate in {quarter}"
             )
-        with self._scenario(quarter, epicenter, shock, _pairs(sever), epicenter_fails) as (db, *_):
+        scenario = self._scenario(quarter, epicenter, shock, _pairs(sever), epicenter_fails)
+        with scenario as (db, coverage, _):
             params = {"target": target, "x": epicenter, "limit": limit}
-            return db.execute(CHAINS, params).fetchall()
+            return {"chains": db.execute(CHAINS, params).fetchall(), "coverage": coverage}
+
+    def chains(
+        self,
+        quarter: str,
+        epicenter: str,
+        shock: float,
+        target: str,
+        sever: list[tuple[str, str]] | None = None,
+        epicenter_fails: bool = False,
+        limit: int = 10,
+    ) -> list[dict]:
+        return self.explain(quarter, epicenter, shock, target, sever, epicenter_fails, limit)[
+            "chains"
+        ]
 
     def cycles(self, quarter: str, limit: int = 10) -> list[dict]:
         """Three-way loops of exposure, ranked by the product of their weights."""

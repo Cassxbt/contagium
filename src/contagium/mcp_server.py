@@ -61,9 +61,35 @@ Pitfalls
   - Creditors are banking systems by nationality; claims are allocated to b as the country of
     ultimate risk.
 
+Model contract
+  - A node is a BIS reporting banking system by nationality, with its consolidated capital. An
+    EXPOSURE edge is that system's guarantor-basis claims on banks in the debtor country, used
+    as a proxy for its exposure to the debtor's banking system; it is not an observed bilateral
+    loan between two consolidated bank groups.
+  - The 60x leverage gate is this model's data-quality rule, not a BIS finding.
+  - Scenario losses are conditional model outputs under a stated haircut: not forecasts,
+    probabilities or observed losses. The single-pass to reverberating range is model
+    sensitivity, not a confidence interval. Removing a link is a counterfactual, not an
+    executable hedge.
+
 Contagion is computed by the tools run_scenario and explain_chains (DebtRank, single-pass and
-reverberating). Quote the band they return rather than computing contagion by hand.
+reverberating). Quote the band they return rather than computing contagion by hand, and report
+what its `coverage` says the result leaves out.
 """
+
+SCENARIO_READING = [
+    "Conditional model output for the stated haircut: not a forecast, probability or observed loss.",
+    "The single-pass to reverberating range is model sensitivity, not a confidence interval.",
+    "Severing a link is a counterfactual edge removal, not an executable hedge.",
+    (
+        "coverage lists what the network leaves out; when complete is false the totals "
+        "understate exposure by an unknown amount."
+    ),
+]
+CHAIN_READING = (
+    "Route scores are first-order shares along one path; they are not additive and can sum to "
+    "more than the target's final distress."
+)
 
 mcp = FastMCP("contagium", instructions=SCHEMA)
 
@@ -133,9 +159,12 @@ async def run_scenario(
     Returns the single-pass (lower) and reverberating (upper) DebtRank band: equity lost in the
     first round and in total by systems outside the epicenter, plus each system's distress.
     `sever` lists [creditor, debtor] exposure links to ring-fence. With `epicenter_fails`, the
-    epicenter's own banking system is set to full distress. `lower_bounds` names creditors whose
-    total claims on the epicenter are confidential, so their first-round loss is a floor; their
-    immediate-basis figure is given where published (latest quarter only). A refusal is returned, with its reason, when the data cannot support the scenario.
+    epicenter's own banking system is set to full distress. `coverage` lists what the network
+    leaves out: unpublished interbank links, creditors whose total claims are confidential (their
+    loss is a floor; immediate-basis figure given where published, latest quarter only),
+    creditors with no claims published, and reporting systems that hold claims but are excluded,
+    with the reason. A refusal is returned, with its reason, when the data cannot support the
+    scenario.
     """
 
     def compute() -> dict:
@@ -161,8 +190,9 @@ async def run_scenario(
                 }
                 for i, code in enumerate(low.codes)
             ],
-            "lower_bounds": low.lower_bounds,
+            "coverage": low.coverage,
             "note": "distress is the share of a system's equity lost",
+            "reading": SCENARIO_READING,
         }
 
     return await _answer(compute)
@@ -183,9 +213,8 @@ async def explain_chains(
     lost along it."""
     return await _answer(
         lambda: {
-            "chains": engine().chains(
-                quarter, epicenter, shock, target, sever, epicenter_fails, limit
-            )
+            **engine().explain(quarter, epicenter, shock, target, sever, epicenter_fails, limit),
+            "reading": CHAIN_READING,
         }
     )
 
@@ -212,7 +241,12 @@ async def stability(quarter: str | None = None) -> dict:
             }
         )
     return await _answer(
-        lambda: {"quarter": quarter, "spectral_radius": round(engine().stability(quarter), 4)}
+        lambda: {
+            "quarter": quarter,
+            "spectral_radius": round(engine().stability(quarter), 4),
+            "reading": "Radius of the full core network; a scenario runs on its own reduced "
+            "network. Below 1 does not mean no system can fail under a large haircut.",
+        }
     )
 
 

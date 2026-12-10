@@ -52,7 +52,7 @@ def test_mcp_tools_are_read_only_and_refuse_with_reasons():
 def test_confidential_totals_are_reported_as_lower_bounds():
     from contagium.mcp_server import run_scenario
 
-    bounds = asyncio.run(run_scenario("2026-Q2", "CN", 0.3))["lower_bounds"]
+    bounds = asyncio.run(run_scenario("2026-Q2", "CN", 0.3))["coverage"]["confidential_totals"]
     assert {"code": "CH", "used": "nothing published"}.items() <= next(
         b for b in bounds if b["code"] == "CH"
     ).items()
@@ -65,3 +65,26 @@ def test_a_runaway_query_is_killed(monkeypatch):
     monkeypatch.setattr(mcp_server, "GRACE_SECONDS", 1.0)
     slow = "MATCH (a:Jurisdiction), (b:Jurisdiction), (c:Jurisdiction), (d:Jurisdiction), (e:Jurisdiction) RETURN count(*)"
     assert "error" in asyncio.run(mcp_server.read_cypher(slow))
+
+
+def test_a_scenario_says_what_it_leaves_out():
+    from contagium.mcp_server import explain_chains, run_scenario
+
+    coverage = asyncio.run(run_scenario("2026-Q2", "IT", 0.3))["coverage"]
+    assert len(coverage["missing_interbank_links"]) == 31 and not coverage["complete"]
+    held = {h["code"]: h for h in coverage["excluded_holders"]}
+    assert held["JP"]["refusal"] == "UNREPORTED_CAPITAL"
+    assert held["NL"]["claims_usd_m"] / 1e3 == pytest.approx(43.7, abs=0.05)
+    vatican = asyncio.run(run_scenario("2026-Q2", "VA", 0.3))["coverage"]
+    assert len(vatican["no_claims_published"]) + len(vatican["confidential_totals"]) == 14
+    chains = asyncio.run(explain_chains("2026-Q2", "IT", 0.3, "GB", limit=1))
+    assert (
+        len(chains["coverage"]["missing_interbank_links"]) == 31
+        and "not additive" in chains["reading"]
+    )
+
+
+def test_cli_json_carries_coverage(capsys):
+    assert cli.main(["run", "CN", "--json"]) == 0
+    coverage = json.loads(capsys.readouterr().out)["coverage"]
+    assert {b["code"] for b in coverage["confidential_totals"]} == {"CH", "SE"}

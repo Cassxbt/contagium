@@ -166,3 +166,39 @@ def test_negative_interbank_on_a_failing_epicenter_counts_as_zero(tmp_path):
     build(obs, NAMES, tmp_path / "negative.rl")
     run = Engine(tmp_path / "negative.rl").run(Q, "BB", 0.5, epicenter_fails=True)
     assert run.of("AA")[0] == pytest.approx(0.5)
+
+
+def test_absent_claims_and_missing_links_are_disclosed(tmp_path):
+    obs = network(
+        *capital("AA"),
+        *capital("BB"),
+        *capital("CC"),
+        (Q, "AA", "U", "C", "B", "BB", 10),
+        (Q, "BB", "U", "C", "B", "AA", 10),
+        (Q, "CC", "U", "C", "B", "AA", 10),
+        (Q, "AA", "U", "C", "A", "XX", 50),
+    )
+    build(obs, NAMES, tmp_path / "gaps.rl")
+    coverage = Engine(tmp_path / "gaps.rl").run(Q, "XX", 0.3).coverage
+    assert coverage["no_claims_published"] == ["BB", "CC"]
+    assert ["AA", "CC"] in coverage["missing_interbank_links"]
+    assert not coverage["complete"]
+
+
+def test_an_unknown_domestic_split_leaves_the_foreign_part_unknown(tmp_path):
+    obs = network(
+        *capital("AA"),
+        *capital("BB"),
+        (Q, "AA", "U", "C", "B", "5J", 1_000),
+        (Q, "AA", "U", "C", "B", "BB", 10),
+        (Q, "BB", "U", "C", "B", "5J", 500),
+        (Q, "BB", "U", "C", "B", "BB", 200),
+        (Q, "BB", "U", "C", "B", "AA", 10),
+    )
+    build(obs, NAMES, tmp_path / "domestic.rl")
+    db = relate.connect(str(tmp_path / "domestic.rl"), read_only=True)
+    rows = db.execute(
+        "MATCH (j:Jurisdiction)-[s:STANDING]->() RETURN j.code AS code, s.foreign_interbank_usd_m AS f ORDER BY code"
+    ).fetchall()
+    db.close()
+    assert rows == [{"code": "AA", "f": None}, {"code": "BB", "f": 300.0}]
