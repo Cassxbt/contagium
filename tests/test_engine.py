@@ -202,3 +202,61 @@ def test_an_unknown_domestic_split_leaves_the_foreign_part_unknown(tmp_path):
     ).fetchall()
     db.close()
     assert rows == [{"code": "AA", "f": None}, {"code": "BB", "f": 300.0}]
+
+
+def test_an_excluded_holder_with_only_guarantees_is_named_without_a_figure(tmp_path):
+    obs = network(
+        *capital("AA"),
+        *capital("BB"),
+        (Q, "AA", "U", "C", "B", "BB", 10),
+        (Q, "BB", "U", "C", "B", "AA", 10),
+        (Q, "AA", "U", "C", "A", "XX", 50),
+        (Q, "CC", "F", "F", "A", "5J", 1_000),
+        (Q, "CC", "U", "W", "A", "XX", 5),
+    )
+    build(obs, NAMES, tmp_path / "guarantees.rl")
+    held = Engine(tmp_path / "guarantees.rl").run(Q, "XX", 0.3).coverage["excluded_holders"]
+    assert held == [
+        {
+            "code": "CC",
+            "refusal": "UNREPORTED_CAPITAL",
+            "published": "other items only",
+            "claims_usd_m": None,
+            "immediate_basis_usd_m": None,
+            "direct_share_not_propagated": None,
+        }
+    ]
+
+
+def test_the_interbank_fallback_is_not_a_lower_bound(tmp_path):
+    # GB on LV in 2026-Q2 as BIS published it: banks 7, all sectors 2 (official -4, private -1)
+    def gb_on_lv(total):
+        rows = [
+            *capital("AA"),
+            *capital("BB"),
+            (Q, "AA", "U", "C", "B", "BB", 10),
+            (Q, "BB", "U", "C", "B", "AA", 10),
+            (Q, "AA", "U", "C", "B", "XX", 7),
+        ]
+        return network(*rows, *([(Q, "AA", "U", "C", "A", "XX", total)] if total else []))
+
+    build(gb_on_lv(2), NAMES, tmp_path / "published.rl")
+    build(gb_on_lv(None), NAMES, tmp_path / "withheld.rl")
+    published = Engine(tmp_path / "published.rl").run(Q, "XX", 0.3)
+    withheld = Engine(tmp_path / "withheld.rl").run(Q, "XX", 0.3)
+    assert published.direct_usd_m == pytest.approx(0.6)
+    assert withheld.direct_usd_m == pytest.approx(2.1)
+    assert withheld.coverage["totals_unpublished"][0]["used"] == "interbank claims"
+
+
+def test_a_core_quarter_without_core_links_stays_in_the_series(tmp_path):
+    obs = network(
+        *capital("AA"),
+        (Q, "BB", "F", "F", "A", "5J", 1_000),
+        (Q, "AA", "U", "C", "B", "BB", 10),
+        (Q, "BB", "U", "C", "B", "AA", 5),
+    )
+    build(obs, NAMES, tmp_path / "isolated.rl")
+    engine = Engine(tmp_path / "isolated.rl")
+    assert engine.stability(Q) == 0.0
+    assert engine.stability_series() == {Q: 0.0}

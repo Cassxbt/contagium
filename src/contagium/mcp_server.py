@@ -11,7 +11,13 @@ import relate
 from mcp.server.fastmcp import FastMCP
 
 from contagium import STORE
-from contagium.engine import ChannelRefused, Engine
+from contagium.engine import (
+    CHAIN_READING,
+    SCENARIO_READING,
+    STABILITY_READING,
+    ChannelRefused,
+    Engine,
+)
 
 STATEMENT_SECONDS = 10.0
 GRACE_SECONDS = 5.0
@@ -57,6 +63,8 @@ Relationships (direction is creditor -> debtor)
 
 Pitfalls
   - Filter `WHERE c.usd_m IS NOT NULL` before ORDER BY c.usd_m DESC: NULLs sort first.
+  - A sector figure can exceed the all-sector total, because other sectors can be negative
+    (GB on LV in 2026-Q2: banks 7, total 2). Do not treat a component as a lower bound.
   - The breakdown properties are NULL outside the latest quarter (banks_usd_m is set there
     only where the total is unpublished).
   - Figures are USD levels from one download of the data: a change between quarters mixes
@@ -82,20 +90,6 @@ reverberating). Quote the band they return rather than computing contagion by ha
 what its `coverage` says the result leaves out.
 """
 
-SCENARIO_READING = [
-    "Conditional model output for the stated haircut: not a forecast, probability or observed loss.",
-    "The single-pass to reverberating range is model sensitivity, not a confidence interval.",
-    "Severing a link is a counterfactual edge removal, not an executable hedge.",
-    (
-        "coverage lists what the network leaves out; when complete is false the totals "
-        "understate exposure by an unknown amount."
-    ),
-]
-CHAIN_READING = (
-    "Route scores are first-order shares along one path; they are not additive and can sum to "
-    "more than the target's final distress."
-)
-
 mcp = FastMCP("contagium", instructions=SCHEMA)
 
 
@@ -106,9 +100,7 @@ def engine() -> Engine:
 
 @cache
 def provenance() -> dict:
-    dataset = engine().dataset()
-    keys = ("source", "retrieved_utc", "extract_sha256", "attribution")
-    return {key: dataset.get(key) for key in keys}
+    return engine().provenance()
 
 
 async def _answer(call) -> dict:
@@ -173,7 +165,8 @@ async def run_scenario(
     `sever` lists [creditor, debtor] exposure links to ring-fence. With `epicenter_fails`, the
     epicenter's own banking system is set to full distress. `coverage` lists what the network
     leaves out: unpublished interbank links, creditors whose total claims are unpublished (their
-    loss is a floor; immediate-basis figure given where published, latest quarter only),
+    interbank figure stands in; it is not a guaranteed lower bound, as other sectors can be
+    negative; immediate-basis figure given where published, latest quarter only),
     creditors with no claims published (counted as zero), and reporting systems that hold claims
     but are excluded, with the reason and, where their own capital is usable, their direct
     first-round loss, which is not propagated. A refusal is returned, with its reason, when the data cannot support the
@@ -238,7 +231,9 @@ async def explain_chains(
 async def exposure_loops(quarter: str, limit: int = 10) -> dict:
     """Three-way loops of interbank exposure, ranked by loop gain (the product of the weights),
     at most 50."""
-    return await _answer(lambda: {"loops": engine().cycles(quarter, limit)})
+    return await _answer(
+        lambda: {"loops": engine().cycles(quarter, limit), "provenance": provenance()}
+    )
 
 
 @mcp.tool()
@@ -252,15 +247,17 @@ async def stability(quarter: str | None = None) -> dict:
             lambda: {
                 "spectral_radius": {
                     q: round(rho, 4) for q, rho in engine().stability_series().items()
-                }
+                },
+                "reading": STABILITY_READING,
+                "provenance": provenance(),
             }
         )
     return await _answer(
         lambda: {
             "quarter": quarter,
             "spectral_radius": round(engine().stability(quarter), 4),
-            "reading": "Radius of the full core network; a scenario runs on its own reduced "
-            "network. Below 1 does not mean no system can fail under a large haircut.",
+            "reading": STABILITY_READING,
+            "provenance": provenance(),
         }
     )
 
@@ -273,7 +270,7 @@ async def standing(quarter: str, code: str) -> dict:
         row = engine().standing(quarter, code)
         if row is None:
             raise ValueError(f"unknown jurisdiction {code}")
-        return row
+        return {**row, "provenance": provenance()}
 
     return await _answer(lookup)
 

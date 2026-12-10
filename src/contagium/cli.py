@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 import relate
 
 from contagium import DATA, STORE, bis
-from contagium.engine import ChannelRefused, Engine
+from contagium.engine import CHAIN_READING, SCENARIO_READING, ChannelRefused, Engine
 
 CACHE = DATA.parent / "cache"
 
@@ -64,12 +64,15 @@ def build(_: argparse.Namespace) -> None:
 
 
 def run(args: argparse.Namespace) -> dict:
-    low, high = Engine(STORE).band(args.quarter, args.epicenter, args.shock, args.sever, args.fails)
+    engine = Engine(STORE)
+    low, high = engine.band(args.quarter, args.epicenter, args.shock, args.sever, args.fails)
     result = {
         "first_round_usd_m": low.direct_usd_m,
         "single_pass_usd_m": low.total_usd_m,
         "reverberating_usd_m": high.total_usd_m,
         "coverage": low.coverage,
+        "reading": SCENARIO_READING,
+        "provenance": engine.provenance(),
         "systems": {
             code: {"first_round": low.h0[i], "single_pass": low.h[i], "reverberating": high.h[i]}
             for i, code in enumerate(low.codes)
@@ -88,12 +91,15 @@ def run(args: argparse.Namespace) -> dict:
         print(
             f"  {code:6} {h['first_round']:7.2%} {h['single_pass']:12.2%} {h['reverberating']:14.2%}"
         )
-    coverage = low.coverage
-    for bound in coverage["totals_unpublished"]:
-        basis = (
-            "its interbank claims" if bound["used"] == "interbank claims" else "nothing measurable"
-        )
-        print(f"  {bound['code']}: total claims unpublished, counted {basis}; its loss is a floor")
+    _print_coverage(low.coverage)
+    _print_reading(SCENARIO_READING)
+    return result
+
+
+def _print_coverage(coverage: dict) -> None:
+    for fallback in coverage["totals_unpublished"]:
+        basis = "its interbank claims" if fallback["used"] == "interbank claims" else "nothing"
+        print(f"  {fallback['code']}: total claims unpublished, counted {basis} in its place")
     if coverage["missing_interbank_links"]:
         count = len(coverage["missing_interbank_links"])
         print(f"  {count} interbank links in this network are unpublished")
@@ -101,24 +107,40 @@ def run(args: argparse.Namespace) -> dict:
         unpublished = ", ".join(coverage["no_claims_published"])
         print(f"  no claims published by {unpublished}: counted as zero")
     for held in coverage["excluded_holders"]:
-        if held["claims_usd_m"] is not None:
-            amount = _billions(held["claims_usd_m"])
+        code, refusal = held["code"], held["refusal"]
+        if held["published"] in ("total", "interbank only"):
+            holding = f"holds {_billions(held['claims_usd_m'])}"
+        elif held["published"] == "immediate basis only":
+            immediate = _billions(held["immediate_basis_usd_m"])
+            holding = f"holds only immediate-basis claims ({immediate})"
         else:
-            amount = f"only immediate-basis claims ({_billions(held['immediate_basis_usd_m'])})"
-        print(f"  {held['code']} holds {amount} but is outside the model ({held['refusal']})")
+            holding = "publishes no claims figure, only other items,"
+        print(f"  {code} {holding} but is outside the model ({refusal})")
+
+
+def _print_reading(reading: list[str] | str) -> None:
+    for note in [reading] if isinstance(reading, str) else reading:
+        print(f"  note: {note}")
+
+
+def chains(args: argparse.Namespace) -> dict:
+    engine = Engine(STORE)
+    result = {
+        **engine.explain(
+            args.quarter, args.epicenter, args.shock, args.target, args.sever, args.fails, args.top
+        ),
+        "reading": CHAIN_READING,
+        "provenance": engine.provenance(),
+    }
+    if args.json:
+        return result
+    for row in result["chains"]:
+        print(f"  {' > '.join(row['chain']):24} +{row['distress']:.2%}")
+    if not result["chains"]:
+        print(f"  no route carries distress from {args.epicenter} to {args.target}")
+    _print_coverage(result["coverage"])
+    _print_reading(CHAIN_READING)
     return result
-
-
-def chains(args: argparse.Namespace) -> list[dict]:
-    rows = Engine(STORE).chains(
-        args.quarter, args.epicenter, args.shock, args.target, args.sever, args.fails, args.top
-    )
-    if not args.json:
-        for row in rows:
-            print(f"  {' > '.join(row['chain']):24} +{row['distress']:.2%}")
-        if not rows:
-            print(f"  no route carries distress from {args.epicenter} to {args.target}")
-    return rows
 
 
 def loops(args: argparse.Namespace) -> list[dict]:

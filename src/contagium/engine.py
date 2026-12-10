@@ -21,13 +21,33 @@ from contagium.tiers import Refusal
 REVERBERATING = "reverberating"
 SINGLE_PASS = "single_pass"
 VARIANTS = (SINGLE_PASS, REVERBERATING)
+SCENARIO_READING = [
+    "Conditional model output for the stated haircut: not a forecast, probability or observed loss.",
+    "The single-pass to reverberating range is model sensitivity, not a confidence interval.",
+    "Severing a link is a counterfactual edge removal, not an executable hedge.",
+    (
+        "coverage lists what the network leaves out. Omitted claims are usually positive, so the "
+        "totals usually understate exposure, but not always: published claims can be negative, "
+        "and the interbank figure that stands in for an unpublished total can exceed it."
+    ),
+]
+CHAIN_READING = (
+    "Route scores are first-order shares along one path; they are not additive and can sum to "
+    "more than the target's final distress."
+)
+STABILITY_READING = (
+    "Radius of the full core network; a scenario runs on its own reduced network. Below 1 does "
+    "not mean no system can fail under a large haircut."
+)
+
 TOLERANCE = 1e-12
 MAX_ROUNDS = 10_000
 MAX_LIMIT = 50
 
-# An unpublished all-sector total is replaced by the interbank figure beneath it, from the
-# exposure edge for a core debtor and from the claim edge otherwise, which makes that creditor's
-# loss a lower bound. When the epicenter's banks fail, claims on them leave the haircut and arrive
+# An unpublished all-sector total is replaced by the interbank figure, from the exposure edge for
+# a core debtor and from the claim edge otherwise. That is a policy, not a bound: other sectors can
+# be negative, so a bank figure can exceed the total it belongs to (GB on LV in 2026-Q2: 7 against
+# 2). When the epicenter's banks fail, claims on them leave the haircut and arrive
 # through the exposure edge at full distress instead, so nothing is counted twice. Otherwise the
 # epicenter is the source of the shock and takes no part in the network.
 FIRST_ROUND = """
@@ -152,6 +172,7 @@ RETURN a.code AS creditor, b.code AS debtor ORDER BY creditor, debtor
 """
 
 QUARTER = "MATCH (q:Quarter {id: $q}) RETURN q.core_systems AS core_systems"
+CORE_QUARTERS = "MATCH (q:Quarter) WHERE q.core_systems > 0 RETURN q.id AS id ORDER BY q.ordinal"
 DATASET = "MATCH (d:Dataset) RETURN properties(d) AS dataset"
 LATEST_QUARTER = "MATCH (q:Quarter {latest: true}) RETURN q.id AS id"
 
@@ -188,7 +209,8 @@ class Run:
 
     @property
     def lower_bounds(self) -> list[dict]:
-        """Creditors whose total claims on the epicenter are unpublished: their loss is a floor."""
+        """Creditors whose total claims on the epicenter are unpublished; the interbank figure
+        stands in, which is not a guaranteed lower bound."""
         return self.coverage.get("totals_unpublished", [])
 
     @property
@@ -235,7 +257,7 @@ def _check_limit(limit: int) -> None:
         raise ValueError(f"limit must be a whole number from 1 to {MAX_LIMIT}")
 
 
-def _lower_bounds(seed: list[dict], epicenter: str) -> list[dict]:
+def _fallbacks(seed: list[dict], epicenter: str) -> list[dict]:
     return [
         {
             "code": r["code"],
@@ -245,6 +267,16 @@ def _lower_bounds(seed: list[dict], epicenter: str) -> list[dict]:
         for r in seed
         if r["total_unpublished"] and r["code"] != epicenter
     ]
+
+
+def _published(holder: dict) -> str:
+    if holder["usd_m"] is not None:
+        return "total"
+    if holder["banks_usd_m"] is not None:
+        return "interbank only"
+    if holder["immediate_usd_m"] is not None:
+        return "immediate basis only"
+    return "other items only"
 
 
 def _direct_share(holder: dict, shock: float) -> float | None:
@@ -264,6 +296,7 @@ def _coverage(
         {
             "code": h["code"],
             "refusal": h["refusal"],
+            "published": _published(h),
             "claims_usd_m": h["usd_m"] if h["usd_m"] is not None else h["banks_usd_m"],
             "immediate_basis_usd_m": h["immediate_usd_m"],
             "direct_share_not_propagated": _direct_share(h, shock),
@@ -272,15 +305,15 @@ def _coverage(
         if h["tier"] != "core" and h["has_claim"]
     ]
     unpublished = sorted(h["code"] for h in holders if h["code"] in modelled and not h["has_claim"])
-    floors = _lower_bounds(seed, epicenter)
+    fallbacks = _fallbacks(seed, epicenter)
     links = [[m["creditor"], m["debtor"]] for m in missing]
     return {
         "systems_modelled": sorted(modelled - {epicenter}),
         "missing_interbank_links": links,
-        "totals_unpublished": floors,
+        "totals_unpublished": fallbacks,
         "no_claims_published": unpublished,
         "excluded_holders": excluded,
-        "complete": not (links or floors or unpublished or excluded),
+        "complete": not (links or fallbacks or unpublished or excluded),
     }
 
 
@@ -294,6 +327,12 @@ class Engine:
         """Where the store's data came from: source, retrieval time and hashes."""
         rows = self._query(DATASET, {})
         return rows[0]["dataset"] if rows else {}
+
+    def provenance(self) -> dict:
+        """The part of the dataset record every result cites."""
+        dataset = self.dataset()
+        keys = ("source", "retrieved_utc", "sha256", "extract_sha256", "attribution")
+        return {key: dataset.get(key) for key in keys}
 
     def latest_quarter(self) -> str:
         return self._query(LATEST_QUARTER, {})[0]["id"]
@@ -494,15 +533,13 @@ class Engine:
 
     def stability_series(self) -> dict[str, float]:
         """Spectral radius for every quarter that has core systems, in time order."""
-        edges = self._query(ALL_EXPOSURES, {})
-        by_quarter: dict[str, list[dict]] = {}
-        for edge in edges:
-            by_quarter.setdefault(edge["quarter"], []).append(edge)
+        by_quarter: dict[str, list[dict]] = {r["id"]: [] for r in self._query(CORE_QUARTERS, {})}
+        for edge in self._query(ALL_EXPOSURES, {}):
+            by_quarter[edge["quarter"]].append(edge)
         series = {}
-        for quarter in sorted(by_quarter, key=lambda q: (int(q[:4]), q[-1])):
-            quarter_edges = by_quarter[quarter]
-            codes = sorted({e["a"] for e in quarter_edges} | {e["b"] for e in quarter_edges})
-            series[quarter] = spectral_radius(_matrix(codes, quarter_edges))
+        for quarter, edges in by_quarter.items():
+            codes = sorted({e["a"] for e in edges} | {e["b"] for e in edges})
+            series[quarter] = spectral_radius(_matrix(codes, edges)) if edges else 0.0
         return series
 
     def standing(self, quarter: str, code: str) -> dict | None:

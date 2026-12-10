@@ -49,7 +49,7 @@ def test_mcp_tools_are_read_only_and_refuse_with_reasons():
         assert "error" in call(bad)
 
 
-def test_unpublished_totals_are_reported_as_lower_bounds():
+def test_unpublished_totals_name_the_figure_that_stands_in():
     from contagium.mcp_server import run_scenario
 
     bounds = asyncio.run(run_scenario("2026-Q2", "CN", 0.3))["coverage"]["totals_unpublished"]
@@ -111,3 +111,49 @@ def test_results_cite_the_data_they_came_from():
     provenance = asyncio.run(run_scenario("2026-Q2", "IT", 0.3))["provenance"]
     assert provenance["extract_sha256"] == source["extract_sha256"]
     assert provenance["source"].startswith("https://data.bis.org/")
+
+
+@pytest.mark.parametrize("epicenter", ["FJ", "SM", "SZ"])
+def test_holders_publishing_only_guarantees_or_commitments_do_not_crash(capsys, epicenter):
+    assert cli.main(["run", epicenter]) == 0
+    assert "AT publishes no claims figure" in capsys.readouterr().out
+    assert cli.main(["run", epicenter, "--json"]) == 0
+    held = json.loads(capsys.readouterr().out)["coverage"]["excluded_holders"]
+    assert {"code": "AT", "published": "other items only"}.items() <= held[0].items()
+
+
+def test_cli_results_carry_the_same_contract_as_mcp(capsys):
+    from contagium.mcp_server import CHAIN_READING, SCENARIO_READING
+
+    assert cli.main(["run", "IT", "--json"]) == 0
+    run = json.loads(capsys.readouterr().out)
+    assert run["reading"] == SCENARIO_READING and run["provenance"]["extract_sha256"]
+    assert cli.main(["chains", "NO", "--target", "FI", "--json"]) == 0
+    chains = json.loads(capsys.readouterr().out)
+    assert chains["reading"] == CHAIN_READING and chains["provenance"]["extract_sha256"]
+    assert chains["coverage"]["totals_unpublished"] and chains["chains"]
+    assert cli.main(["chains", "NO", "--target", "FI"]) == 0
+    text = capsys.readouterr().out
+    assert "not additive" in text and "counted its interbank claims in its place" in text
+
+
+def test_every_mcp_result_cites_its_source():
+    from contagium.mcp_server import exposure_loops, stability, standing
+
+    series = asyncio.run(stability())
+    assert "reduced network" in series["reading"] and len(series["spectral_radius"]) == 51
+    for result in (
+        series,
+        asyncio.run(stability("2026-Q2")),
+        asyncio.run(exposure_loops("2026-Q2")),
+        asyncio.run(standing("2026-Q2", "GB")),
+    ):
+        assert result["provenance"]["source"].startswith("https://data.bis.org/")
+
+
+def test_no_reading_claims_a_guaranteed_floor_or_understatement():
+    from contagium import engine, mcp_server
+
+    text = " ".join([*engine.SCENARIO_READING, mcp_server.SCHEMA, mcp_server.run_scenario.__doc__])
+    assert "is a floor" not in text and "understate exposure by an unknown amount" not in text
+    assert "not a guaranteed lower bound" in text
