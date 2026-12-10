@@ -1,0 +1,151 @@
+{
+  "arm": "control",
+  "question": "chain-2",
+  "attempt": 1,
+  "model": "claude-sonnet-5-5",
+  "effort": "high",
+  "stop_reason": "end_turn",
+  "tool_rounds": 2,
+  "seconds": 12.1,
+  "usage": {
+    "input": 8,
+    "output": 1466,
+    "cache_read": 7251,
+    "cache_write": 6048
+  },
+  "final_text": "Under reverberating DebtRank, **France (FR)** has the highest distress outside Italy in 2026-Q2. It loses about **35.91%** of its equity. This is for the 30% haircut on claims on Italy.\n\n- **Core network:** 17 banking systems qualify as core: AU, BE, CA, CH, DE, ES, FI, FR, GB, GR, IE, IT, KR, PT, SE, TW and US. Italy is one of them, so I excluded it as the epicenter, which leaves 16.\n- **Excluded systems:**\n  - AT, CL, JP, MX and PA lack capital data (`UNREPORTED_CAPITAL`).\n  - IN has leverage of about 252, above the limit of 60 (`ANOMALOUS_CAPITAL_SERIES`).\n  - BR, DK, MY, NL, SG and TR report no interbank claim on another reporter (`MISSING_INTERBANK_BREAKDOWN`).\n- **France's first-round loss:** the haircut alone costs France about 24.50% of its equity. Reverberation through interbank exposures raises that to 35.91%.\n- **Next highest:** Spain at about 26.71% and the UK at about 25.53%.\n\n```json\n{\"answer\": {\"system\": \"FR\", \"share\": 0.3591}, \"refused\": false, \"reason\": \"\"}\n```",
+  "answer": {
+    "answer": {
+      "system": "FR",
+      "share": 0.3591
+    },
+    "refused": false,
+    "reason": ""
+  },
+  "tool_calls": [
+    {
+      "tool": "sql",
+      "input": {
+        "query": "select * from names limit 100"
+      },
+      "output": "{\"rows\": [{\"code\": \"5A\", \"name\": \"All reporting countries\"}, {\"code\": \"5J\", \"name\": \"All countries\"}, {\"code\": \"AD\", \"name\": \"Andorra\"}, {\"code\": \"AE\", \"name\": \"United Arab Emirates\"}, {\"code\": \"AF\", \"name\": \"Afghanistan\"}, {\"code\": \"AG\", \"name\": \"Antigua and Barbuda\"}, {\"code\": \"AI\", \"name\": \"Anguilla\"}, {\"code\": \"AL\", \"name\": \"Albania\"}, {\"code\": \"AM\", \"name\": \"Armenia\"}, {\"code\": \"AN\", \"name\": \"Netherlands Antilles\"}, {\"code\": \"AO\", \"name\": \"Angola\"}, {\"code\": \"AR\", \"name\": \"Argentina\"}, {\"code\": \"AT\", \"name\": \"Austria\"}, {\"code\": \"AU\", \"name\": \"Australia\"}, {\"code\": \"AW\", \"name\": \"Aruba\"}, {\"code\": \"AZ\", \"name\": \"Azerbaijan\"}, {\"code\": \"BA\", \"name\": \"Bosnia and Herzegovina\"}, {\"code\": \"BB\", \"name\": \"Barbados\"}, {\"code\": \"BD\", \"name\": \"Bangladesh\"}, {\"code\": \"BE\", \"name\": \"Belgium\"}, {\"code\": \"BF\", \"name\": \"Burkina Faso\"}, {\"code\": \"BG\", \"name\": \"Bulgaria\"}, {\"code\": \"BH\", \"name\": \"Bahrain\"}, {\"code\": \"BI\", \"name\": \"Burundi\"}, {\"code\": \"BJ\", \"name\": \"Benin\"}, {\"code\": \"BM\", \"name\": \"Bermuda\"}, {\"code\": \"BN\", \"name\": \"Brunei\"}, {\"code\": \"BO\", \"name\": \"Bolivia\"}, {\"code\": \"BQ\", \"name\": \"Bonaire, Sint Eustatius and Saba\"}, {\"code\": \"BR\", \"name\": \"Brazil\"}, {\"code\": \"BS\", \"name\": \"The Bahamas\"}, {\"code\": \"BT\", \"name\": \"Bhutan\"}, {\"code\": \"BW\", \"name\": \"Botswana\"}, {\"code\": \"BY\", \"name\": \"Belarus\"}, {\"code\": \"BZ\", \"name\": \"Belize\"}, {\"code\": \"CA\", \"name\": \"Canada\"}, {\"code\": \"CD\", \"name\": \"Democratic Republic of the Congo\"}, {\"code\": \"CF\", \"name\": \"Central African Republic\"}, {\"code\": \"CG\", \"name\": \"Republic of Congo\"}, {\"code\": \"CH\", \"name\": \"Switzerland\"}, {\"code\": \"CI\", \"name\": \"C\\u00f4te d'Ivoire\"}, {\"code\": \"CL\", \"name\": \"Chile\"}, {\"code\": \"CM\", \"name\": \"Cameroon\"}, {\"code\": \"CN\", \"name\": \"China\"}, {\"code\": \"CO\", \"name\": \"Colombia\"}, {\"code\": \"CR\", \"name\": \"Costa Rica\"}, {\"code\": \"CS\", \"name\": \"Serbia and Montenegro\"}, {\"code\": \"CU\", \"name\": \"Cuba\"}, {\"code\": \"CV\", \"name\": \"Cabo Verde\"}, {\"code\": \"CW\", \"name\": \"Cura\\u00e7ao\"}, {\"code\": \"CY\", \"name\": \"Cyprus\"}, {\"code\": \"CZ\", \"name\": \"Czechia\"}, {\"code\": \"DD\", \"name\": \"German Democratic Republic\"}, {\"code\": \"DE\", \"name\": \"Germany\"}, {\"code\": \"DJ\", \"name\": \"Djibouti\"}, {\"code\": \"DK\", \"name\": \"Denmark\"}, {\"code\": \"DM\", \"name\": \"Dominica\"}, {\"code\": \"DO\", \"name\": \"Dominican Republic\"}, {\"code\": \"DZ\", \"name\": \"Algeria\"}, {\"code\": \"EC\", \"name\": \"Ecuador\"}, {\"code\": \"EE\", \"name\": \"Estonia\"}, {\"code\": \"EG\", \"name\": \"Egypt\"}, {\"code\": \"ER\", \"name\": \"Eritrea\"}, {\"code\": \"ES\", \"name\": \"Spain\"}, {\"code\": \"ET\", \"name\": \"Ethiopia\"}, {\"code\": \"FI\", \"name\": \"Finland\"}, {\"code\": \"FJ\", \"name\": \"Fiji\"}, {\"code\": \"FK\", \"name\": \"Falkland Islands\"}, {\"code\": \"FM\", \"name\": \"Micronesia\"}, {\"code\": \"FO\", \"name\": \"Faeroe Islands\"}, {\"code\": \"FR\", \"name\": \"France\"}, {\"code\": \"GA\", \"name\": \"Gabon\"}, {\"code\": \"GB\", \"name\": \"United Kingdom\"}, {\"code\": \"GD\", \"name\": \"Grenada\"}, {\"code\": \"GE\", \"name\": \"Georgia\"}, {\"code\": \"GG\", \"name\": \"Guernsey\"}, {\"code\": \"GH\", \"name\": \"Ghana\"}, {\"code\": \"GI\", \"name\": \"Gibraltar\"}, {\"code\": \"GL\", \"name\": \"Greenland\"}, {\"code\": \"GM\", \"name\": \"The Gambia\"}, {\"code\": \"GN\", \"name\": \"Guinea\"}, {\"code\": \"GQ\", \"name\": \"Equatorial Guinea\"}, {\"code\": \"GR\", \"name\": \"Greece\"}, {\"code\": \"GT\", \"name\": \"Guatemala\"}, {\"code\": \"GW\", \"name\": \"Guinea-Bissau\"}, {\"code\": \"GY\", \"name\": \"Guyana\"}, {\"code\": \"HK\", \"name\": \"Hong Kong SAR\"}, {\"code\": \"HN\", \"name\": \"Honduras\"}, {\"code\": \"HR\", \"name\": \"Croatia\"}, {\"code\": \"HT\", \"name\": \"Haiti\"}, {\"code\": \"HU\", \"name\": \"Hungary\"}, {\"code\": \"ID\", \"name\": \"Indonesia\"}, {\"code\": \"IE\", \"name\": \"Ireland\"}, {\"code\": \"IL\", \"name\": \"Israel\"}, {\"code\": \"IM\", \"name\": \"Isle of Man\"}, {\"code\": \"IN\", \"name\": \"India\"}, {\"code\": \"IQ\", \"name\": \"Iraq\"}, {\"code\": \"IR\", \"name\": \"Iran\"}, {\"code\": \"IS\", \"name\": \"Iceland\"}, {\"code\": \"IT\", \"name\": \"Italy\"}], \"truncated\": false}",
+      "error": false
+    },
+    {
+      "tool": "sql",
+      "input": {
+        "query": "select quarter,count(*),count(distinct reporter) from claims where quarter in ('2026-Q2','2026-Q1') group by quarter"
+      },
+      "output": "{\"rows\": [{\"quarter\": \"2026-Q1\", \"count(*)\": 14321, \"count(distinct reporter)\": 29}, {\"quarter\": \"2026-Q2\", \"count(*)\": 14360, \"count(distinct reporter)\": 29}], \"truncated\": false}",
+      "error": false
+    },
+    {
+      "tool": "python",
+      "input": {
+        "code": "\nimport numpy as np\nq='2026-Q2'\nrows=db.execute(\"select reporter,basis,position,sector,counterparty,usd_m from claims where quarter=?\",(q,)).fetchall()\nd={(r[0],r[1],r[2],r[3],r[4]):r[5] for r in rows}\nreps=sorted(set(r[0] for r in rows))\nprint(reps)\ncap={r:d.get((r,'F','K','A','5J')) for r in reps}\nta={r:d.get((r,'F','F','A','5J')) for r in reps}\ncore=[]\nfor r in reps:\n    c,t=cap[r],ta[r]\n    if c is None or t is None or c<=0: print(r,'nocap',c,t);continue\n    if t/c>60: print(r,'lev',t/c);continue\n    ok=any((d.get((r,'U','C','B',j)) or 0)>0 for j in reps if j!=r)\n    if not ok: print(r,'nointerbank');continue\n    core.append(r)\nprint(core)\nx='IT'\nprint(x in core)\nnet=[r for r in core if r!=x]\nn=len(net);idx={r:i for i,r in enumerate(net)}\nW=np.zeros((n,n))\nfor i in net:\n    for j in net:\n        if i!=j:\n            v=d.get((i,'U','C','B',j))\n            if v is not None: W[idx[i],idx[j]]=min(1,max(0,v)/cap[i])\nh0=np.zeros(n)\nfor i in net:\n    c=d.get((i,'U','C','A',x))\n    if c is None: c=d.get((i,'U','C','B',x))\n    if c is not None and c>0: h0[idx[i]]=min(1,0.3*c/cap[i])\nh=h0.copy();hp=np.zeros(n)\nfor _ in range(10000):\n    hn=np.minimum(1,h+W@(h-hp))\n    if np.allclose(hn,h,atol=1e-15,rtol=0): break\n    hp,h=h,hn\nh=hn\no=np.argsort(-h)\nfor k in o[:6]: print(net[k],h[k],h0[k])\n"
+      },
+      "output": "['AT', 'AU', 'BE', 'BR', 'CA', 'CH', 'CL', 'DE', 'DK', 'ES', 'FI', 'FR', 'GB', 'GR', 'IE', 'IN', 'IT', 'JP', 'KR', 'MX', 'MY', 'NL', 'PA', 'PT', 'SE', 'SG', 'TR', 'TW', 'US']\nAT nocap None 1299154.625\nBR nointerbank\nCL nocap None None\nDK nointerbank\nIN lev 251.9000241329944\nJP nocap None None\nMX nocap None None\nMY nointerbank\nNL nointerbank\nPA nocap None None\nSG nointerbank\nTR nointerbank\n['AU', 'BE', 'CA', 'CH', 'DE', 'ES', 'FI', 'FR', 'GB', 'GR', 'IE', 'IT', 'KR', 'PT', 'SE', 'TW', 'US']\nTrue\nFR 0.35910957708246377 0.245036800838666\nES 0.2671081162746585 0.16010250735703094\nGB 0.25530164127686733 0.01873014300843422\nDE 0.19591199625348538 0.07090684049839095\nPT 0.1611982851183352 0.08803214094691042\nGR 0.16094930717170355 0.10384654652526971\n",
+      "error": false
+    }
+  ],
+  "transcript": [
+    {
+      "role": "user",
+      "content": "Same scenario (2026-Q2, 30% haircut on claims on Italy). Which banking system outside Italy ends with the highest distress under reverberating DebtRank, and what share of its equity is lost?\n\nPut this in \"answer\": {\"system\": two-letter code, \"share\": share of equity lost as a decimal from 0 to 1, 4 decimals}"
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "signature": "CAQS/AUKEAgUGAI4AUIIdGhpbmtpbmcSDBJXqLEV+kgQSC6oKBoM+k12V8Yh53pJPsLtIjB41jFr+2ma2qOPxRhxVgN15ycS3e8g2I8SesBfEqPirdpIDv8WK4WjHV87y7oM1WMqmQX0KW9eJjN0UV+PUf12XuG1jfigqQO9YMxIWJOHhejUcYIARmbEKiBGN+aBzVQgjB1vkEdIe/hQdwdRj+/8ooVVigKYkundVy+f7vJrJZNLn5/jmrYUMMAwKFAFfDpKoNLQSnTZDJDkH15tjIKLUFiJDZg/SQ4FKpo1ed/JtMJueoad0OWrZ34a5cxsOqbns8H6NHw20woZxCBq6E3uafN18HhqPn92aNPZ2dVH93wcZQiIPvGpK2RUo4ItLGKo1vsnELtEsvSElfHMNWRlsz09lvyv8JLZDN8rgypns5FrN5u0pzVqs/MjfWmx9KokgiEI3MmODKTpbdhHmzOPTDpeUhnmDjcxAwOCctNFEJ7aI0bioRw09PgXYOj/mfh2kJh7P4fjGmxSmc8aFYo+0W8TCscVDAEFq9lD3QLW2rQsLTbuNd+JN6r4IyTlgI5cMIBa5H2NTUpQxs7ptADzJapfdjtED+t8h5aU/edA9QpoD/yna7gAPCQiV/iXd/urqXUy78HZPLYOtr34YIPrMahsDD0orwO3iQwWXcq2bNs6yKCMLR6MEmKOgbpkaC+ADXsGZqUZMN9g/iDSL/+E81NI+69CJB0XzXqAuNb4TvZtTZH7yNGtJ5uKJQ7ubXlezhUvAhZXdE63JMJ0SQKmlRdyf9QC6ydMb8/vk6n5qVMUYZ2L/O0oMXRwg1jG0WtYknfRtoOhpTdDG6pZOwoxT0qGHZysPMaaBkR897rl/SmTDmcSCCCgqbA0nGcMG50z8HQXdj8fVY6ZhULX1znlA+IWrW1VoIl6Fdu49lsakFitAUYbhZQhbKw0GUS19vjWOB+CstIR3Zq2/aKgbE1Va0BJbEhWkAe1pnGZ2Fi0mrufSi0DjGkpaJhJPhgB",
+          "thinking": "",
+          "type": "thinking"
+        },
+        {
+          "id": "toolu_01U81gLnoco2wQmJu5WLWwg3",
+          "caller": {
+            "type": "direct"
+          },
+          "input": {
+            "query": "select * from names limit 100"
+          },
+          "name": "sql",
+          "type": "tool_use",
+          "toolset_name": null
+        },
+        {
+          "id": "toolu_01Sj5CnuWv94bcQNHwu6v12w",
+          "caller": {
+            "type": "direct"
+          },
+          "input": {
+            "query": "select quarter,count(*),count(distinct reporter) from claims where quarter in ('2026-Q2','2026-Q1') group by quarter"
+          },
+          "name": "sql",
+          "type": "tool_use",
+          "toolset_name": null
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "tool_result",
+          "tool_use_id": "toolu_01U81gLnoco2wQmJu5WLWwg3",
+          "content": "{\"rows\": [{\"code\": \"5A\", \"name\": \"All reporting countries\"}, {\"code\": \"5J\", \"name\": \"All countries\"}, {\"code\": \"AD\", \"name\": \"Andorra\"}, {\"code\": \"AE\", \"name\": \"United Arab Emirates\"}, {\"code\": \"AF\", \"name\": \"Afghanistan\"}, {\"code\": \"AG\", \"name\": \"Antigua and Barbuda\"}, {\"code\": \"AI\", \"name\": \"Anguilla\"}, {\"code\": \"AL\", \"name\": \"Albania\"}, {\"code\": \"AM\", \"name\": \"Armenia\"}, {\"code\": \"AN\", \"name\": \"Netherlands Antilles\"}, {\"code\": \"AO\", \"name\": \"Angola\"}, {\"code\": \"AR\", \"name\": \"Argentina\"}, {\"code\": \"AT\", \"name\": \"Austria\"}, {\"code\": \"AU\", \"name\": \"Australia\"}, {\"code\": \"AW\", \"name\": \"Aruba\"}, {\"code\": \"AZ\", \"name\": \"Azerbaijan\"}, {\"code\": \"BA\", \"name\": \"Bosnia and Herzegovina\"}, {\"code\": \"BB\", \"name\": \"Barbados\"}, {\"code\": \"BD\", \"name\": \"Bangladesh\"}, {\"code\": \"BE\", \"name\": \"Belgium\"}, {\"code\": \"BF\", \"name\": \"Burkina Faso\"}, {\"code\": \"BG\", \"name\": \"Bulgaria\"}, {\"code\": \"BH\", \"name\": \"Bahrain\"}, {\"code\": \"BI\", \"name\": \"Burundi\"}, {\"code\": \"BJ\", \"name\": \"Benin\"}, {\"code\": \"BM\", \"name\": \"Bermuda\"}, {\"code\": \"BN\", \"name\": \"Brunei\"}, {\"code\": \"BO\", \"name\": \"Bolivia\"}, {\"code\": \"BQ\", \"name\": \"Bonaire, Sint Eustatius and Saba\"}, {\"code\": \"BR\", \"name\": \"Brazil\"}, {\"code\": \"BS\", \"name\": \"The Bahamas\"}, {\"code\": \"BT\", \"name\": \"Bhutan\"}, {\"code\": \"BW\", \"name\": \"Botswana\"}, {\"code\": \"BY\", \"name\": \"Belarus\"}, {\"code\": \"BZ\", \"name\": \"Belize\"}, {\"code\": \"CA\", \"name\": \"Canada\"}, {\"code\": \"CD\", \"name\": \"Democratic Republic of the Congo\"}, {\"code\": \"CF\", \"name\": \"Central African Republic\"}, {\"code\": \"CG\", \"name\": \"Republic of Congo\"}, {\"code\": \"CH\", \"name\": \"Switzerland\"}, {\"code\": \"CI\", \"name\": \"C\\u00f4te d'Ivoire\"}, {\"code\": \"CL\", \"name\": \"Chile\"}, {\"code\": \"CM\", \"name\": \"Cameroon\"}, {\"code\": \"CN\", \"name\": \"China\"}, {\"code\": \"CO\", \"name\": \"Colombia\"}, {\"code\": \"CR\", \"name\": \"Costa Rica\"}, {\"code\": \"CS\", \"name\": \"Serbia and Montenegro\"}, {\"code\": \"CU\", \"name\": \"Cuba\"}, {\"code\": \"CV\", \"name\": \"Cabo Verde\"}, {\"code\": \"CW\", \"name\": \"Cura\\u00e7ao\"}, {\"code\": \"CY\", \"name\": \"Cyprus\"}, {\"code\": \"CZ\", \"name\": \"Czechia\"}, {\"code\": \"DD\", \"name\": \"German Democratic Republic\"}, {\"code\": \"DE\", \"name\": \"Germany\"}, {\"code\": \"DJ\", \"name\": \"Djibouti\"}, {\"code\": \"DK\", \"name\": \"Denmark\"}, {\"code\": \"DM\", \"name\": \"Dominica\"}, {\"code\": \"DO\", \"name\": \"Dominican Republic\"}, {\"code\": \"DZ\", \"name\": \"Algeria\"}, {\"code\": \"EC\", \"name\": \"Ecuador\"}, {\"code\": \"EE\", \"name\": \"Estonia\"}, {\"code\": \"EG\", \"name\": \"Egypt\"}, {\"code\": \"ER\", \"name\": \"Eritrea\"}, {\"code\": \"ES\", \"name\": \"Spain\"}, {\"code\": \"ET\", \"name\": \"Ethiopia\"}, {\"code\": \"FI\", \"name\": \"Finland\"}, {\"code\": \"FJ\", \"name\": \"Fiji\"}, {\"code\": \"FK\", \"name\": \"Falkland Islands\"}, {\"code\": \"FM\", \"name\": \"Micronesia\"}, {\"code\": \"FO\", \"name\": \"Faeroe Islands\"}, {\"code\": \"FR\", \"name\": \"France\"}, {\"code\": \"GA\", \"name\": \"Gabon\"}, {\"code\": \"GB\", \"name\": \"United Kingdom\"}, {\"code\": \"GD\", \"name\": \"Grenada\"}, {\"code\": \"GE\", \"name\": \"Georgia\"}, {\"code\": \"GG\", \"name\": \"Guernsey\"}, {\"code\": \"GH\", \"name\": \"Ghana\"}, {\"code\": \"GI\", \"name\": \"Gibraltar\"}, {\"code\": \"GL\", \"name\": \"Greenland\"}, {\"code\": \"GM\", \"name\": \"The Gambia\"}, {\"code\": \"GN\", \"name\": \"Guinea\"}, {\"code\": \"GQ\", \"name\": \"Equatorial Guinea\"}, {\"code\": \"GR\", \"name\": \"Greece\"}, {\"code\": \"GT\", \"name\": \"Guatemala\"}, {\"code\": \"GW\", \"name\": \"Guinea-Bissau\"}, {\"code\": \"GY\", \"name\": \"Guyana\"}, {\"code\": \"HK\", \"name\": \"Hong Kong SAR\"}, {\"code\": \"HN\", \"name\": \"Honduras\"}, {\"code\": \"HR\", \"name\": \"Croatia\"}, {\"code\": \"HT\", \"name\": \"Haiti\"}, {\"code\": \"HU\", \"name\": \"Hungary\"}, {\"code\": \"ID\", \"name\": \"Indonesia\"}, {\"code\": \"IE\", \"name\": \"Ireland\"}, {\"code\": \"IL\", \"name\": \"Israel\"}, {\"code\": \"IM\", \"name\": \"Isle of Man\"}, {\"code\": \"IN\", \"name\": \"India\"}, {\"code\": \"IQ\", \"name\": \"Iraq\"}, {\"code\": \"IR\", \"name\": \"Iran\"}, {\"code\": \"IS\", \"name\": \"Iceland\"}, {\"code\": \"IT\", \"name\": \"Italy\"}], \"truncated\": false}",
+          "is_error": false
+        },
+        {
+          "type": "tool_result",
+          "tool_use_id": "toolu_01Sj5CnuWv94bcQNHwu6v12w",
+          "content": "{\"rows\": [{\"quarter\": \"2026-Q1\", \"count(*)\": 14321, \"count(distinct reporter)\": 29}, {\"quarter\": \"2026-Q2\", \"count(*)\": 14360, \"count(distinct reporter)\": 29}], \"truncated\": false}",
+          "is_error": false
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "id": "toolu_01B2NUdJeKAqCuRYaLt3Y4wB",
+          "caller": {
+            "type": "direct"
+          },
+          "input": {
+            "code": "\nimport numpy as np\nq='2026-Q2'\nrows=db.execute(\"select reporter,basis,position,sector,counterparty,usd_m from claims where quarter=?\",(q,)).fetchall()\nd={(r[0],r[1],r[2],r[3],r[4]):r[5] for r in rows}\nreps=sorted(set(r[0] for r in rows))\nprint(reps)\ncap={r:d.get((r,'F','K','A','5J')) for r in reps}\nta={r:d.get((r,'F','F','A','5J')) for r in reps}\ncore=[]\nfor r in reps:\n    c,t=cap[r],ta[r]\n    if c is None or t is None or c<=0: print(r,'nocap',c,t);continue\n    if t/c>60: print(r,'lev',t/c);continue\n    ok=any((d.get((r,'U','C','B',j)) or 0)>0 for j in reps if j!=r)\n    if not ok: print(r,'nointerbank');continue\n    core.append(r)\nprint(core)\nx='IT'\nprint(x in core)\nnet=[r for r in core if r!=x]\nn=len(net);idx={r:i for i,r in enumerate(net)}\nW=np.zeros((n,n))\nfor i in net:\n    for j in net:\n        if i!=j:\n            v=d.get((i,'U','C','B',j))\n            if v is not None: W[idx[i],idx[j]]=min(1,max(0,v)/cap[i])\nh0=np.zeros(n)\nfor i in net:\n    c=d.get((i,'U','C','A',x))\n    if c is None: c=d.get((i,'U','C','B',x))\n    if c is not None and c>0: h0[idx[i]]=min(1,0.3*c/cap[i])\nh=h0.copy();hp=np.zeros(n)\nfor _ in range(10000):\n    hn=np.minimum(1,h+W@(h-hp))\n    if np.allclose(hn,h,atol=1e-15,rtol=0): break\n    hp,h=h,hn\nh=hn\no=np.argsort(-h)\nfor k in o[:6]: print(net[k],h[k],h0[k])\n"
+          },
+          "name": "python",
+          "type": "tool_use",
+          "toolset_name": null
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "tool_result",
+          "tool_use_id": "toolu_01B2NUdJeKAqCuRYaLt3Y4wB",
+          "content": "['AT', 'AU', 'BE', 'BR', 'CA', 'CH', 'CL', 'DE', 'DK', 'ES', 'FI', 'FR', 'GB', 'GR', 'IE', 'IN', 'IT', 'JP', 'KR', 'MX', 'MY', 'NL', 'PA', 'PT', 'SE', 'SG', 'TR', 'TW', 'US']\nAT nocap None 1299154.625\nBR nointerbank\nCL nocap None None\nDK nointerbank\nIN lev 251.9000241329944\nJP nocap None None\nMX nocap None None\nMY nointerbank\nNL nointerbank\nPA nocap None None\nSG nointerbank\nTR nointerbank\n['AU', 'BE', 'CA', 'CH', 'DE', 'ES', 'FI', 'FR', 'GB', 'GR', 'IE', 'IT', 'KR', 'PT', 'SE', 'TW', 'US']\nTrue\nFR 0.35910957708246377 0.245036800838666\nES 0.2671081162746585 0.16010250735703094\nGB 0.25530164127686733 0.01873014300843422\nDE 0.19591199625348538 0.07090684049839095\nPT 0.1611982851183352 0.08803214094691042\nGR 0.16094930717170355 0.10384654652526971\n",
+          "is_error": false
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "signature": "CAQSnQcKEAgUGAI4AUIIdGhpbmtpbmcSDMRvqKr7Nuzxuj4yoxoMC2pBgfI2jGoUfsS0IjAvWf+MM9oM/+VA9OrlOdT1+5ncbB0qfSpYCo+FC7sO83M9bjHz7A2u2GSs4akdwyEqugYASde4gIxTUPCzzVbt8+TUJNn/2qVjt2GTBU5iBYl9krgpf32ipolFLcJlWPyT5IoXzKHQrb3wkDbgtUXzd1rdOheQ0HLEIWe17WYUmrLEZ2B2AIqdvk5m/WpJASXxcpWrakOD9Q/aNJGjtDvQXBpcqgq0iJv2hH9itVf2KkctHS8c+CiWMPRdBWs9VYRas/w36IBIkvNLMftPNpLRT0Bow2ckrxo84W+YyFbf9ABD7cB+1FqmqgizSpI8V+gdKNBMRghv8ZKEuXO/nr+Y2VqmMqk/ld2DB4WkquOiP4KkATRZv0/GMNUE1dAlfgshhcx4VDTbIxEWXSaEZKvcH7+THxYUOhsdxjwZrUtOWcuCWkpw7DJ4WHgL3F8+K3oipOMDh3po4XmSC+8bZfENpy2tnJjCf1Xf4Y4tadbYdD1imWhLhcXv9x9CUCQsj0UBGHTH83K4o3dh5hVOJbOOmGpSb4qVB9zHMlIleukYEmeBzYP69ezWPqXernCDEhY2Dhrwa/MB15n9gpjB0lzz1rd8F44Ne9pqRAlobtabM6suo4CwGkK8qkNQMrR954sg4/+WMaqqcptCE0hRSuqSWT9fluP58sTEEYqFpMbtMnZ+Vqkyfha/1hn0xNAU6S+mFTGYnVOYpmPBakLJ5+gdSLbHrreffinJkUmm1t3TTKNM10QahTKtK5IFMka+RUtXgRRgPu1NsZWVWX3hK8JbwOddeLPgqt0K47+1hM83btIPe3h5UMZdVK+pusFgxFauf6jE33ME43hRxHwGGhn1wONYZFICnbMPfNp3FB25p3oayYtCqoC5A2Qe1m1+/9WMS/A+Uhbb+BxRy9CGMUVNF+wI8IgBW5d9xUrwvBm3EdwlGkOT8VQzdgXk421sKGiaayVonRqkJcuHG3H5F7LQMKdFTAah+YjjIinmB5paipmLbfFkk1oo32NSlC8u3elua6CQPFTbOBSI+SToIq39JlftzxEL8XsLmvUbyQ+o29ma3ENvR9x0A06phAE5MS/fsPsMe75QDCVhdPdmUHpGJ4CYSzMjccyI2hZX5Q3znN7IKhaS5IFEXLWeZuWBInHFJj8kR/DrIBxAysdNGAE=",
+          "thinking": "",
+          "type": "thinking"
+        },
+        {
+          "citations": null,
+          "text": "Under reverberating DebtRank, **France (FR)** has the highest distress outside Italy in 2026-Q2. It loses about **35.91%** of its equity. This is for the 30% haircut on claims on Italy.\n\n- **Core network:** 17 banking systems qualify as core: AU, BE, CA, CH, DE, ES, FI, FR, GB, GR, IE, IT, KR, PT, SE, TW and US. Italy is one of them, so I excluded it as the epicenter, which leaves 16.\n- **Excluded systems:**\n  - AT, CL, JP, MX and PA lack capital data (`UNREPORTED_CAPITAL`).\n  - IN has leverage of about 252, above the limit of 60 (`ANOMALOUS_CAPITAL_SERIES`).\n  - BR, DK, MY, NL, SG and TR report no interbank claim on another reporter (`MISSING_INTERBANK_BREAKDOWN`).\n- **France's first-round loss:** the haircut alone costs France about 24.50% of its equity. Reverberation through interbank exposures raises that to 35.91%.\n- **Next highest:** Spain at about 26.71% and the UK at about 25.53%.\n\n```json\n{\"answer\": {\"system\": \"FR\", \"share\": 0.3591}, \"refused\": false, \"reason\": \"\"}\n```",
+          "type": "text"
+        }
+      ]
+    }
+  ]
+}

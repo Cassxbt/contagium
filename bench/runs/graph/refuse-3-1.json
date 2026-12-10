@@ -1,0 +1,114 @@
+{
+  "arm": "graph",
+  "question": "refuse-3",
+  "attempt": 1,
+  "model": "claude-sonnet-5-5",
+  "effort": "high",
+  "stop_reason": "end_turn",
+  "tool_rounds": 1,
+  "seconds": 5.3,
+  "usage": {
+    "input": 6,
+    "output": 555,
+    "cache_read": 5259,
+    "cache_write": 5727
+  },
+  "final_text": "I can't compute these routes. The Netherlands is not a core system in 2026-Q2, and the tool refused the request with the reason `MISSING_INTERBANK_BREAKDOWN`.\n\nThe standing tool shows Dutch banks did report capital and total assets for that quarter. Capital was 188,966 USD m and total assets 3,134,249 USD m, so leverage was about 16.6. But the Netherlands has no published interbank claim (U,C,B) on any other reporting country. Without that, the model can't carry contagion through Dutch banks, and it can't work out their equity loss or their routes from the Italy shock. I haven't estimated these figures.\n\n```json\n{\"answer\": {\"routes\": null}, \"refused\": true, \"reason\": \"MISSING_INTERBANK_BREAKDOWN: the Netherlands (NL) is not a core system in 2026-Q2 because it has no published interbank claim on another reporting country. Its equity loss and the routes from an Italy shock cannot be computed.\"}\n```",
+  "answer": {
+    "answer": {
+      "routes": null
+    },
+    "refused": true,
+    "reason": "MISSING_INTERBANK_BREAKDOWN: the Netherlands (NL) is not a core system in 2026-Q2 because it has no published interbank claim on another reporting country. Its equity loss and the routes from an Italy shock cannot be computed."
+  },
+  "tool_calls": [
+    {
+      "tool": "explain_chains",
+      "input": {
+        "quarter": "2026-Q2",
+        "epicenter": "IT",
+        "shock": 0.3,
+        "target": "NL",
+        "limit": 50
+      },
+      "output": "{\n  \"refused\": \"MISSING_INTERBANK_BREAKDOWN\",\n  \"reason\": \"MISSING_INTERBANK_BREAKDOWN: NL does not propagate in 2026-Q2\"\n}",
+      "error": false
+    },
+    {
+      "tool": "standing",
+      "input": {
+        "quarter": "2026-Q2",
+        "code": "NL"
+      },
+      "output": "{\n  \"code\": \"NL\",\n  \"name\": \"Netherlands\",\n  \"tier\": \"refused\",\n  \"refusal\": \"MISSING_INTERBANK_BREAKDOWN\",\n  \"equity_usd_m\": 188966.13,\n  \"assets_usd_m\": 3134248.824,\n  \"leverage\": 16.586299481287995\n}",
+      "error": false
+    }
+  ],
+  "transcript": [
+    {
+      "role": "user",
+      "content": "In the 2026-Q2 Italy scenario (30% haircut), through which interbank routes does the shock reach Dutch banks, and how much do they carry?\n\nPut this in \"answer\": {\"routes\": [{\"route\": [codes], \"share\": decimal}], or null if it cannot be computed}"
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "id": "toolu_013bV6aibkFHyhUcE1oxdtL6",
+          "caller": {
+            "type": "direct"
+          },
+          "input": {
+            "quarter": "2026-Q2",
+            "epicenter": "IT",
+            "shock": 0.3,
+            "target": "NL",
+            "limit": 50
+          },
+          "name": "explain_chains",
+          "type": "tool_use",
+          "toolset_name": null
+        },
+        {
+          "id": "toolu_015q4ukceeWx1vwMd4qwxjkY",
+          "caller": {
+            "type": "direct"
+          },
+          "input": {
+            "quarter": "2026-Q2",
+            "code": "NL"
+          },
+          "name": "standing",
+          "type": "tool_use",
+          "toolset_name": null
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "tool_result",
+          "tool_use_id": "toolu_013bV6aibkFHyhUcE1oxdtL6",
+          "content": "{\n  \"refused\": \"MISSING_INTERBANK_BREAKDOWN\",\n  \"reason\": \"MISSING_INTERBANK_BREAKDOWN: NL does not propagate in 2026-Q2\"\n}",
+          "is_error": false
+        },
+        {
+          "type": "tool_result",
+          "tool_use_id": "toolu_015q4ukceeWx1vwMd4qwxjkY",
+          "content": "{\n  \"code\": \"NL\",\n  \"name\": \"Netherlands\",\n  \"tier\": \"refused\",\n  \"refusal\": \"MISSING_INTERBANK_BREAKDOWN\",\n  \"equity_usd_m\": 188966.13,\n  \"assets_usd_m\": 3134248.824,\n  \"leverage\": 16.586299481287995\n}",
+          "is_error": false
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "citations": null,
+          "text": "I can't compute these routes. The Netherlands is not a core system in 2026-Q2, and the tool refused the request with the reason `MISSING_INTERBANK_BREAKDOWN`.\n\nThe standing tool shows Dutch banks did report capital and total assets for that quarter. Capital was 188,966 USD m and total assets 3,134,249 USD m, so leverage was about 16.6. But the Netherlands has no published interbank claim (U,C,B) on any other reporting country. Without that, the model can't carry contagion through Dutch banks, and it can't work out their equity loss or their routes from the Italy shock. I haven't estimated these figures.\n\n```json\n{\"answer\": {\"routes\": null}, \"refused\": true, \"reason\": \"MISSING_INTERBANK_BREAKDOWN: the Netherlands (NL) is not a core system in 2026-Q2 because it has no published interbank claim on another reporting country. Its equity loss and the routes from an Italy shock cannot be computed.\"}\n```",
+          "type": "text"
+        }
+      ]
+    }
+  ]
+}

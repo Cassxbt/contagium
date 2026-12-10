@@ -1,0 +1,238 @@
+{
+  "arm": "control",
+  "question": "band-1",
+  "attempt": 1,
+  "model": "claude-sonnet-5-5",
+  "effort": "high",
+  "stop_reason": "end_turn",
+  "tool_rounds": 4,
+  "seconds": 23.9,
+  "usage": {
+    "input": 12,
+    "output": 3066,
+    "cache_read": 21029,
+    "cache_write": 8795
+  },
+  "final_text": "Under a 30% haircut on Italy in 2026-Q2, banking systems outside Italy lose about **USD 487.6 billion** in total under single-pass DebtRank and about **USD 731.0 billion** under reverberating DebtRank. Both totals include the first-round loss of about USD 289.8 billion.\n\n**Core systems.** Seventeen reporters qualify, and Italy is one of them. The 16 other core systems are AU, BE, CA, CH, DE, ES, FI, FR, GB, GR, IE, KR, PT, SE, TW and US. Italy takes no part in the network, as the model requires. The other 12 reporters are not core systems. AT, CL, JP, MX and PA lack capital or total assets. IN has leverage of about 252, which is above 60. BR, DK, MY, NL, SG and TR report capital and assets with leverage under 60, but none has a positive interbank claim on another reporter.\n\n**First round.** All 16 core systems have a positive claim on Italy, so all start distressed. FR (24.5% of capital), ES (16.0%), GR (10.4%), PT (8.8%) and DE (7.1%) are hit hardest.\n\n**Single-pass DebtRank.** I used start-of-round values of h for the spreading. If the update were applied sequentially within a round instead, the figure could differ slightly.\n\n```json\n{\"answer\": {\"single_pass_usd_b\": 487.6, \"reverberating_usd_b\": 731.0}, \"refused\": false, \"reason\": \"\"}\n```",
+  "answer": {
+    "answer": {
+      "single_pass_usd_b": 487.6,
+      "reverberating_usd_b": 731.0
+    },
+    "refused": false,
+    "reason": ""
+  },
+  "tool_calls": [
+    {
+      "tool": "sql",
+      "input": {
+        "query": "select * from names limit 100"
+      },
+      "output": "{\"rows\": [{\"code\": \"5A\", \"name\": \"All reporting countries\"}, {\"code\": \"5J\", \"name\": \"All countries\"}, {\"code\": \"AD\", \"name\": \"Andorra\"}, {\"code\": \"AE\", \"name\": \"United Arab Emirates\"}, {\"code\": \"AF\", \"name\": \"Afghanistan\"}, {\"code\": \"AG\", \"name\": \"Antigua and Barbuda\"}, {\"code\": \"AI\", \"name\": \"Anguilla\"}, {\"code\": \"AL\", \"name\": \"Albania\"}, {\"code\": \"AM\", \"name\": \"Armenia\"}, {\"code\": \"AN\", \"name\": \"Netherlands Antilles\"}, {\"code\": \"AO\", \"name\": \"Angola\"}, {\"code\": \"AR\", \"name\": \"Argentina\"}, {\"code\": \"AT\", \"name\": \"Austria\"}, {\"code\": \"AU\", \"name\": \"Australia\"}, {\"code\": \"AW\", \"name\": \"Aruba\"}, {\"code\": \"AZ\", \"name\": \"Azerbaijan\"}, {\"code\": \"BA\", \"name\": \"Bosnia and Herzegovina\"}, {\"code\": \"BB\", \"name\": \"Barbados\"}, {\"code\": \"BD\", \"name\": \"Bangladesh\"}, {\"code\": \"BE\", \"name\": \"Belgium\"}, {\"code\": \"BF\", \"name\": \"Burkina Faso\"}, {\"code\": \"BG\", \"name\": \"Bulgaria\"}, {\"code\": \"BH\", \"name\": \"Bahrain\"}, {\"code\": \"BI\", \"name\": \"Burundi\"}, {\"code\": \"BJ\", \"name\": \"Benin\"}, {\"code\": \"BM\", \"name\": \"Bermuda\"}, {\"code\": \"BN\", \"name\": \"Brunei\"}, {\"code\": \"BO\", \"name\": \"Bolivia\"}, {\"code\": \"BQ\", \"name\": \"Bonaire, Sint Eustatius and Saba\"}, {\"code\": \"BR\", \"name\": \"Brazil\"}, {\"code\": \"BS\", \"name\": \"The Bahamas\"}, {\"code\": \"BT\", \"name\": \"Bhutan\"}, {\"code\": \"BW\", \"name\": \"Botswana\"}, {\"code\": \"BY\", \"name\": \"Belarus\"}, {\"code\": \"BZ\", \"name\": \"Belize\"}, {\"code\": \"CA\", \"name\": \"Canada\"}, {\"code\": \"CD\", \"name\": \"Democratic Republic of the Congo\"}, {\"code\": \"CF\", \"name\": \"Central African Republic\"}, {\"code\": \"CG\", \"name\": \"Republic of Congo\"}, {\"code\": \"CH\", \"name\": \"Switzerland\"}, {\"code\": \"CI\", \"name\": \"C\\u00f4te d'Ivoire\"}, {\"code\": \"CL\", \"name\": \"Chile\"}, {\"code\": \"CM\", \"name\": \"Cameroon\"}, {\"code\": \"CN\", \"name\": \"China\"}, {\"code\": \"CO\", \"name\": \"Colombia\"}, {\"code\": \"CR\", \"name\": \"Costa Rica\"}, {\"code\": \"CS\", \"name\": \"Serbia and Montenegro\"}, {\"code\": \"CU\", \"name\": \"Cuba\"}, {\"code\": \"CV\", \"name\": \"Cabo Verde\"}, {\"code\": \"CW\", \"name\": \"Cura\\u00e7ao\"}, {\"code\": \"CY\", \"name\": \"Cyprus\"}, {\"code\": \"CZ\", \"name\": \"Czechia\"}, {\"code\": \"DD\", \"name\": \"German Democratic Republic\"}, {\"code\": \"DE\", \"name\": \"Germany\"}, {\"code\": \"DJ\", \"name\": \"Djibouti\"}, {\"code\": \"DK\", \"name\": \"Denmark\"}, {\"code\": \"DM\", \"name\": \"Dominica\"}, {\"code\": \"DO\", \"name\": \"Dominican Republic\"}, {\"code\": \"DZ\", \"name\": \"Algeria\"}, {\"code\": \"EC\", \"name\": \"Ecuador\"}, {\"code\": \"EE\", \"name\": \"Estonia\"}, {\"code\": \"EG\", \"name\": \"Egypt\"}, {\"code\": \"ER\", \"name\": \"Eritrea\"}, {\"code\": \"ES\", \"name\": \"Spain\"}, {\"code\": \"ET\", \"name\": \"Ethiopia\"}, {\"code\": \"FI\", \"name\": \"Finland\"}, {\"code\": \"FJ\", \"name\": \"Fiji\"}, {\"code\": \"FK\", \"name\": \"Falkland Islands\"}, {\"code\": \"FM\", \"name\": \"Micronesia\"}, {\"code\": \"FO\", \"name\": \"Faeroe Islands\"}, {\"code\": \"FR\", \"name\": \"France\"}, {\"code\": \"GA\", \"name\": \"Gabon\"}, {\"code\": \"GB\", \"name\": \"United Kingdom\"}, {\"code\": \"GD\", \"name\": \"Grenada\"}, {\"code\": \"GE\", \"name\": \"Georgia\"}, {\"code\": \"GG\", \"name\": \"Guernsey\"}, {\"code\": \"GH\", \"name\": \"Ghana\"}, {\"code\": \"GI\", \"name\": \"Gibraltar\"}, {\"code\": \"GL\", \"name\": \"Greenland\"}, {\"code\": \"GM\", \"name\": \"The Gambia\"}, {\"code\": \"GN\", \"name\": \"Guinea\"}, {\"code\": \"GQ\", \"name\": \"Equatorial Guinea\"}, {\"code\": \"GR\", \"name\": \"Greece\"}, {\"code\": \"GT\", \"name\": \"Guatemala\"}, {\"code\": \"GW\", \"name\": \"Guinea-Bissau\"}, {\"code\": \"GY\", \"name\": \"Guyana\"}, {\"code\": \"HK\", \"name\": \"Hong Kong SAR\"}, {\"code\": \"HN\", \"name\": \"Honduras\"}, {\"code\": \"HR\", \"name\": \"Croatia\"}, {\"code\": \"HT\", \"name\": \"Haiti\"}, {\"code\": \"HU\", \"name\": \"Hungary\"}, {\"code\": \"ID\", \"name\": \"Indonesia\"}, {\"code\": \"IE\", \"name\": \"Ireland\"}, {\"code\": \"IL\", \"name\": \"Israel\"}, {\"code\": \"IM\", \"name\": \"Isle of Man\"}, {\"code\": \"IN\", \"name\": \"India\"}, {\"code\": \"IQ\", \"name\": \"Iraq\"}, {\"code\": \"IR\", \"name\": \"Iran\"}, {\"code\": \"IS\", \"name\": \"Iceland\"}, {\"code\": \"IT\", \"name\": \"Italy\"}], \"truncated\": false}",
+      "error": false
+    },
+    {
+      "tool": "sql",
+      "input": {
+        "query": "select basis,position,sector,count(*),count(distinct reporter) from claims where quarter='2026-Q2' group by 1,2,3"
+      },
+      "output": "{\"rows\": [{\"basis\": \"F\", \"position\": \"C\", \"sector\": \"A\", \"count(*)\": 2727, \"count(distinct reporter)\": 29}, {\"basis\": \"F\", \"position\": \"F\", \"sector\": \"A\", \"count(*)\": 25, \"count(distinct reporter)\": 25}, {\"basis\": \"F\", \"position\": \"K\", \"sector\": \"A\", \"count(*)\": 24, \"count(distinct reporter)\": 24}, {\"basis\": \"Q\", \"position\": \"C\", \"sector\": \"A\", \"count(*)\": 1673, \"count(distinct reporter)\": 23}, {\"basis\": \"U\", \"position\": \"C\", \"sector\": \"A\", \"count(*)\": 2284, \"count(distinct reporter)\": 24}, {\"basis\": \"U\", \"position\": \"C\", \"sector\": \"B\", \"count(*)\": 1236, \"count(distinct reporter)\": 23}, {\"basis\": \"U\", \"position\": \"C\", \"sector\": \"F\", \"count(*)\": 895, \"count(distinct reporter)\": 22}, {\"basis\": \"U\", \"position\": \"C\", \"sector\": \"O\", \"count(*)\": 1075, \"count(distinct reporter)\": 23}, {\"basis\": \"U\", \"position\": \"C\", \"sector\": \"R\", \"count(*)\": 1899, \"count(distinct reporter)\": 23}, {\"basis\": \"U\", \"position\": \"W\", \"sector\": \"A\", \"count(*)\": 1114, \"count(distinct reporter)\": 20}, {\"basis\": \"U\", \"position\": \"X\", \"sector\": \"A\", \"count(*)\": 1408, \"count(distinct reporter)\": 21}], \"truncated\": false}",
+      "error": false
+    },
+    {
+      "tool": "python",
+      "input": {
+        "code": "\nimport numpy as np\nq='2026-Q2'\nrows=db.execute(\"select reporter,basis,position,sector,counterparty,usd_m from claims where quarter=?\",(q,)).fetchall()\nrep=sorted({r[0] for r in rows})\nprint(len(rep),rep)\nd={(r[0],r[1],r[2],r[3],r[4]):r[5] for r in rows}\ncap={};ta={}\nfor r in rep:\n    cap[r]=d.get((r,'F','K','A','5J'));ta[r]=d.get((r,'F','F','A','5J'))\n    print(r,cap[r],ta[r], ta[r]/cap[r] if cap[r] and ta[r] else None)\n"
+      },
+      "output": "29 ['AT', 'AU', 'BE', 'BR', 'CA', 'CH', 'CL', 'DE', 'DK', 'ES', 'FI', 'FR', 'GB', 'GR', 'IE', 'IN', 'IT', 'JP', 'KR', 'MX', 'MY', 'NL', 'PA', 'PT', 'SE', 'SG', 'TR', 'TW', 'US']\nAT None 1299154.625 None\nAU 230264.779 4125672.395 17.91707968937794\nBE 62672.0 1061667.0 16.94005297421496\nBR 194515.037 2611153.552 13.423916177750309\nCA 394340.24 7269019.448 18.43336974182498\nCH 216841.13 3730632.887 17.204452342597552\nCL None None None\nDE 545355.0 9579057.0 17.564810077839205\nDK 69916.562 1197298.249 17.124672820725937\nES 340986.062 5096352.43 14.945925942275025\nFI 63629.0 950530.0 14.938628612739475\nFR 549444.0 10530552.0 19.165833096730513\nGB 525004.0 9461958.0 18.022639827506076\nGR 48072.134 444799.271 9.252746528789423\nIE 35878.739 398322.835 11.101918464860207\nIN 14125.889 3558311.78 251.9000241329944\nIT 315198.466 3648917.553 11.576571419608367\nJP None None None\nKR 202985.339 2786434.008 13.727267307714277\nMX None None None\nMY 88366.323 960279.163 10.86702637836362\nNL 188966.13 3134248.824 16.586299481287995\nPA None None None\nPT 32625.05 337428.125 10.34260867033154\nSE 71910.476 1245161.787 17.315443538435208\nSG 139152.5 1679626.7 12.070402615835144\nTR 67268.182 845855.548 12.574378002366705\nTW 178428.0 2599309.0 14.567831282085772\nUS 2151395.772 25219068.425 11.72218926578796\n",
+      "error": false
+    },
+    {
+      "tool": "python",
+      "input": {
+        "code": "\ncore=[]\nfor r in rep:\n    if cap[r] and ta[r] and ta[r]/cap[r]<=60:\n        ok=any(d.get((r,'U','C','B',c),0)>0 for c in rep if c!=r)\n        print(r,ok)\n        if ok: core.append(r)\nx='IT'\ncore=[c for c in core]\nprint(core)\nnodes=[c for c in core if c!=x]\nn=len(nodes);idx={c:i for i,c in enumerate(nodes)}\nW=np.zeros((n,n))\nfor i in nodes:\n    for j in nodes:\n        if i!=j:\n            v=d.get((i,'U','C','B',j),0)\n            W[idx[i],idx[j]]=min(1,max(0,v)/cap[i])\nh0=np.zeros(n)\nfor i in nodes:\n    c=d.get((i,'U','C','A',x))\n    if c is None: c=d.get((i,'U','C','B',x))\n    if c is not None and c>0: h0[idx[i]]=min(1,0.3*c/cap[i])\nprint(dict(zip(nodes,h0.round(4))))\ncapv=np.array([cap[c] for c in nodes])\n# single pass\nh=h0.copy();dist=set(np.where(h0>0)[0]);\nactive=h0>0\nwhile active.any():\n    add=np.zeros(n)\n    for j in np.where(active)[0]:\n        add+=W[:,j]*h0[j] if False else 0\n    break\n"
+      },
+      "output": "Traceback (most recent call last):\n  File \"/var/folders/2p/byfrrd9575l_kj3xvb7lghr00000gp/T/tmpbv9qlw03/script.py\", line 7, in <module>\n    for r in rep:\n             ^^^\nNameError: name 'rep' is not defined. Did you mean: 'repr'?\n",
+      "error": true
+    },
+    {
+      "tool": "python",
+      "input": {
+        "code": "\nimport numpy as np\nq='2026-Q2'\nrows=db.execute(\"select reporter,basis,position,sector,counterparty,usd_m from claims where quarter=?\",(q,)).fetchall()\nrep=sorted({r[0] for r in rows})\nd={(r[0],r[1],r[2],r[3],r[4]):r[5] for r in rows}\ncap={r:d.get((r,'F','K','A','5J')) for r in rep};ta={r:d.get((r,'F','F','A','5J')) for r in rep}\ncore=[r for r in rep if cap[r] and ta[r] and ta[r]/cap[r]<=60 and any(d.get((r,'U','C','B',c),0)>0 for c in rep if c!=r)]\nprint(core, [r for r in rep if r not in core])\nx='IT'\nnodes=[c for c in core if c!=x];n=len(nodes);idx={c:i for i,c in enumerate(nodes)}\nW=np.zeros((n,n))\nfor i in nodes:\n    for j in nodes:\n        if i!=j: W[idx[i],idx[j]]=min(1,max(0,d.get((i,'U','C','B',j),0))/cap[i])\nh0=np.zeros(n)\nfor i in nodes:\n    c=d.get((i,'U','C','A',x))\n    if c is None: c=d.get((i,'U','C','B',x))\n    if c is not None and c>0: h0[idx[i]]=min(1,0.3*c/cap[i])\nprint(dict(zip(nodes,h0.round(4))))\ncapv=np.array([cap[c] for c in nodes])\nh=h0.copy();state=np.where(h0>0,1,0) # 0 und,1 dist,2 inactive\nwhile (state==1).any():\n    hs=h.copy();new=h.copy()\n    for j in np.where(state==1)[0]:\n        new=np.minimum(1,new+W[:,j]*hs[j])\n    newstate=state.copy()\n    for j in np.where(state==1)[0]: newstate[j]=2\n    for i in range(n):\n        if state[i]==0 and new[i]>0: newstate[i]=1\n    h=new;state=newstate\nprint((h*capv).sum()/1e3, (h0*capv).sum()/1e3)\nhp=np.zeros(n);hc=h0.copy()\nfor _ in range(10000):\n    hn=np.minimum(1,hc+W@(hc-hp))\n    if np.allclose(hn,hc,atol=1e-14,rtol=0): break\n    hp,hc=hc,hn\nprint((hc*capv).sum()/1e3)\n"
+      },
+      "output": "['AU', 'BE', 'CA', 'CH', 'DE', 'ES', 'FI', 'FR', 'GB', 'GR', 'IE', 'IT', 'KR', 'PT', 'SE', 'TW', 'US'] ['AT', 'BR', 'CL', 'DK', 'IN', 'JP', 'MX', 'MY', 'NL', 'PA', 'SG', 'TR']\n{'AU': np.float64(0.0014), 'BE': np.float64(0.0198), 'CA': np.float64(0.0033), 'CH': np.float64(0.02), 'DE': np.float64(0.0709), 'ES': np.float64(0.1601), 'FI': np.float64(0.0009), 'FR': np.float64(0.245), 'GB': np.float64(0.0187), 'GR': np.float64(0.1038), 'IE': np.float64(0.0131), 'KR': np.float64(0.0006), 'PT': np.float64(0.088), 'SE': np.float64(0.0048), 'TW': np.float64(0.0009), 'US': np.float64(0.0167)}\n487.57292387669906 289.7969162999999\n731.045206110535\n",
+      "error": false
+    }
+  ],
+  "transcript": [
+    {
+      "role": "user",
+      "content": "For the 2026-Q2 Italy scenario (30% haircut), what is the total equity lost by banking systems outside Italy, first round included, under single-pass and under reverberating DebtRank?\n\nPut this in \"answer\": {\"single_pass_usd_b\": USD billions, 1 decimal, \"reverberating_usd_b\": USD billions, 1 decimal}"
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "signature": "CAQSuwUKEAgUGAI4AUIIdGhpbmtpbmcSDP3sfXz0fKkAbQ6NkBoMDqhMa0b52SUsp21nIjCLymzvtFLHhKOoxip4Jo/voTLdDvNFpAIR/xoqK6mUYJHo5fvW9l5xmaxVMjdF+soq2AQbtjGMUtjyz1xK2rz4u2QVQZVbFbWaKXBdOa/7Ayq5WCr+LrCjgTWmp3wwm4SZgmsdR+3zL5PtsqRfsDC6pXcLrzqqKzAXLO7thBU4fWapl5U6TOT1VSWckaPO0WRFTfxSZMplOH90wqOgPWIiG12K6K6lkmuojJezkZ5Q12erNE5wxSX0lrKSkPbFqh2lJt9YNk61iE4G/BLka15e+t+vdVMCv/qs587EQO6yiOlq4w5tkRZu52UQeCYyb0V8vE16481LqyyOOEuiKzvvoAF01f3IFiaekxVXXfqwIFipKEDhSH9FPNLmvdcfqvOf1/2+/it5q2EpwVnxfl6GYnUhFkwlBXWMMSQt4xI59Z51ydiTGcilf7l6VWF87Bx5deE99Q6Aj24HW96gxYJjyFAtIoN1sc4K8ZJcT/RxFhubK9CqLirWs4WDfNdRH+ZUqgtG1zkNIbxk+SBGurxS6qzhouvbkogMLIbhUJ2G4HvN7u6j2vZHo+H2Uf2BEa6pVqvzI9g2faeVDjwSYtCGuYSXQOrbMiH7LRpNV7HnqGz4TpF+AdNDOpqv+fr3bTJyv+HtlOHeJCjiYoFJeVUlCIoyDh33o9mDcpvdeIadK6PnHimimdpO+f+Rn8LAd+wIGQJaveP7Ao/iP9ptAJYcesiSaGM9DGseyH0M1ZeIsOBzzN0bKi233SU8JIz1Ohyod6+ne4hjIBsLoUYTtccRv8LVVWgph2lztQlMbEOZSFbTYzQuo0f0sum+D3lOrM3TsM+GlzMCE0MEoQVbCFmkZwVVKwcBtN67mWUYAQ==",
+          "thinking": "",
+          "type": "thinking"
+        },
+        {
+          "id": "toolu_013Mvk7sbFoLGVr7kqcmG8nd",
+          "caller": {
+            "type": "direct"
+          },
+          "input": {
+            "query": "select * from names limit 100"
+          },
+          "name": "sql",
+          "type": "tool_use",
+          "toolset_name": null
+        },
+        {
+          "id": "toolu_0169qdASQHuBdm92iske9F4U",
+          "caller": {
+            "type": "direct"
+          },
+          "input": {
+            "query": "select basis,position,sector,count(*),count(distinct reporter) from claims where quarter='2026-Q2' group by 1,2,3"
+          },
+          "name": "sql",
+          "type": "tool_use",
+          "toolset_name": null
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "tool_result",
+          "tool_use_id": "toolu_013Mvk7sbFoLGVr7kqcmG8nd",
+          "content": "{\"rows\": [{\"code\": \"5A\", \"name\": \"All reporting countries\"}, {\"code\": \"5J\", \"name\": \"All countries\"}, {\"code\": \"AD\", \"name\": \"Andorra\"}, {\"code\": \"AE\", \"name\": \"United Arab Emirates\"}, {\"code\": \"AF\", \"name\": \"Afghanistan\"}, {\"code\": \"AG\", \"name\": \"Antigua and Barbuda\"}, {\"code\": \"AI\", \"name\": \"Anguilla\"}, {\"code\": \"AL\", \"name\": \"Albania\"}, {\"code\": \"AM\", \"name\": \"Armenia\"}, {\"code\": \"AN\", \"name\": \"Netherlands Antilles\"}, {\"code\": \"AO\", \"name\": \"Angola\"}, {\"code\": \"AR\", \"name\": \"Argentina\"}, {\"code\": \"AT\", \"name\": \"Austria\"}, {\"code\": \"AU\", \"name\": \"Australia\"}, {\"code\": \"AW\", \"name\": \"Aruba\"}, {\"code\": \"AZ\", \"name\": \"Azerbaijan\"}, {\"code\": \"BA\", \"name\": \"Bosnia and Herzegovina\"}, {\"code\": \"BB\", \"name\": \"Barbados\"}, {\"code\": \"BD\", \"name\": \"Bangladesh\"}, {\"code\": \"BE\", \"name\": \"Belgium\"}, {\"code\": \"BF\", \"name\": \"Burkina Faso\"}, {\"code\": \"BG\", \"name\": \"Bulgaria\"}, {\"code\": \"BH\", \"name\": \"Bahrain\"}, {\"code\": \"BI\", \"name\": \"Burundi\"}, {\"code\": \"BJ\", \"name\": \"Benin\"}, {\"code\": \"BM\", \"name\": \"Bermuda\"}, {\"code\": \"BN\", \"name\": \"Brunei\"}, {\"code\": \"BO\", \"name\": \"Bolivia\"}, {\"code\": \"BQ\", \"name\": \"Bonaire, Sint Eustatius and Saba\"}, {\"code\": \"BR\", \"name\": \"Brazil\"}, {\"code\": \"BS\", \"name\": \"The Bahamas\"}, {\"code\": \"BT\", \"name\": \"Bhutan\"}, {\"code\": \"BW\", \"name\": \"Botswana\"}, {\"code\": \"BY\", \"name\": \"Belarus\"}, {\"code\": \"BZ\", \"name\": \"Belize\"}, {\"code\": \"CA\", \"name\": \"Canada\"}, {\"code\": \"CD\", \"name\": \"Democratic Republic of the Congo\"}, {\"code\": \"CF\", \"name\": \"Central African Republic\"}, {\"code\": \"CG\", \"name\": \"Republic of Congo\"}, {\"code\": \"CH\", \"name\": \"Switzerland\"}, {\"code\": \"CI\", \"name\": \"C\\u00f4te d'Ivoire\"}, {\"code\": \"CL\", \"name\": \"Chile\"}, {\"code\": \"CM\", \"name\": \"Cameroon\"}, {\"code\": \"CN\", \"name\": \"China\"}, {\"code\": \"CO\", \"name\": \"Colombia\"}, {\"code\": \"CR\", \"name\": \"Costa Rica\"}, {\"code\": \"CS\", \"name\": \"Serbia and Montenegro\"}, {\"code\": \"CU\", \"name\": \"Cuba\"}, {\"code\": \"CV\", \"name\": \"Cabo Verde\"}, {\"code\": \"CW\", \"name\": \"Cura\\u00e7ao\"}, {\"code\": \"CY\", \"name\": \"Cyprus\"}, {\"code\": \"CZ\", \"name\": \"Czechia\"}, {\"code\": \"DD\", \"name\": \"German Democratic Republic\"}, {\"code\": \"DE\", \"name\": \"Germany\"}, {\"code\": \"DJ\", \"name\": \"Djibouti\"}, {\"code\": \"DK\", \"name\": \"Denmark\"}, {\"code\": \"DM\", \"name\": \"Dominica\"}, {\"code\": \"DO\", \"name\": \"Dominican Republic\"}, {\"code\": \"DZ\", \"name\": \"Algeria\"}, {\"code\": \"EC\", \"name\": \"Ecuador\"}, {\"code\": \"EE\", \"name\": \"Estonia\"}, {\"code\": \"EG\", \"name\": \"Egypt\"}, {\"code\": \"ER\", \"name\": \"Eritrea\"}, {\"code\": \"ES\", \"name\": \"Spain\"}, {\"code\": \"ET\", \"name\": \"Ethiopia\"}, {\"code\": \"FI\", \"name\": \"Finland\"}, {\"code\": \"FJ\", \"name\": \"Fiji\"}, {\"code\": \"FK\", \"name\": \"Falkland Islands\"}, {\"code\": \"FM\", \"name\": \"Micronesia\"}, {\"code\": \"FO\", \"name\": \"Faeroe Islands\"}, {\"code\": \"FR\", \"name\": \"France\"}, {\"code\": \"GA\", \"name\": \"Gabon\"}, {\"code\": \"GB\", \"name\": \"United Kingdom\"}, {\"code\": \"GD\", \"name\": \"Grenada\"}, {\"code\": \"GE\", \"name\": \"Georgia\"}, {\"code\": \"GG\", \"name\": \"Guernsey\"}, {\"code\": \"GH\", \"name\": \"Ghana\"}, {\"code\": \"GI\", \"name\": \"Gibraltar\"}, {\"code\": \"GL\", \"name\": \"Greenland\"}, {\"code\": \"GM\", \"name\": \"The Gambia\"}, {\"code\": \"GN\", \"name\": \"Guinea\"}, {\"code\": \"GQ\", \"name\": \"Equatorial Guinea\"}, {\"code\": \"GR\", \"name\": \"Greece\"}, {\"code\": \"GT\", \"name\": \"Guatemala\"}, {\"code\": \"GW\", \"name\": \"Guinea-Bissau\"}, {\"code\": \"GY\", \"name\": \"Guyana\"}, {\"code\": \"HK\", \"name\": \"Hong Kong SAR\"}, {\"code\": \"HN\", \"name\": \"Honduras\"}, {\"code\": \"HR\", \"name\": \"Croatia\"}, {\"code\": \"HT\", \"name\": \"Haiti\"}, {\"code\": \"HU\", \"name\": \"Hungary\"}, {\"code\": \"ID\", \"name\": \"Indonesia\"}, {\"code\": \"IE\", \"name\": \"Ireland\"}, {\"code\": \"IL\", \"name\": \"Israel\"}, {\"code\": \"IM\", \"name\": \"Isle of Man\"}, {\"code\": \"IN\", \"name\": \"India\"}, {\"code\": \"IQ\", \"name\": \"Iraq\"}, {\"code\": \"IR\", \"name\": \"Iran\"}, {\"code\": \"IS\", \"name\": \"Iceland\"}, {\"code\": \"IT\", \"name\": \"Italy\"}], \"truncated\": false}",
+          "is_error": false
+        },
+        {
+          "type": "tool_result",
+          "tool_use_id": "toolu_0169qdASQHuBdm92iske9F4U",
+          "content": "{\"rows\": [{\"basis\": \"F\", \"position\": \"C\", \"sector\": \"A\", \"count(*)\": 2727, \"count(distinct reporter)\": 29}, {\"basis\": \"F\", \"position\": \"F\", \"sector\": \"A\", \"count(*)\": 25, \"count(distinct reporter)\": 25}, {\"basis\": \"F\", \"position\": \"K\", \"sector\": \"A\", \"count(*)\": 24, \"count(distinct reporter)\": 24}, {\"basis\": \"Q\", \"position\": \"C\", \"sector\": \"A\", \"count(*)\": 1673, \"count(distinct reporter)\": 23}, {\"basis\": \"U\", \"position\": \"C\", \"sector\": \"A\", \"count(*)\": 2284, \"count(distinct reporter)\": 24}, {\"basis\": \"U\", \"position\": \"C\", \"sector\": \"B\", \"count(*)\": 1236, \"count(distinct reporter)\": 23}, {\"basis\": \"U\", \"position\": \"C\", \"sector\": \"F\", \"count(*)\": 895, \"count(distinct reporter)\": 22}, {\"basis\": \"U\", \"position\": \"C\", \"sector\": \"O\", \"count(*)\": 1075, \"count(distinct reporter)\": 23}, {\"basis\": \"U\", \"position\": \"C\", \"sector\": \"R\", \"count(*)\": 1899, \"count(distinct reporter)\": 23}, {\"basis\": \"U\", \"position\": \"W\", \"sector\": \"A\", \"count(*)\": 1114, \"count(distinct reporter)\": 20}, {\"basis\": \"U\", \"position\": \"X\", \"sector\": \"A\", \"count(*)\": 1408, \"count(distinct reporter)\": 21}], \"truncated\": false}",
+          "is_error": false
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "signature": "CAQSgAgKEAgUGAI4AUIIdGhpbmtpbmcSDGlvP7/uUv2EulQhFRoMDiM3q1Dk9GtQZnNqIjBwhPcjcInfn5NHtwLANjjvp51r0EWoD29GKWx7S8ve+16idcGHvWX9Tx7oNAaJTs0qnQf/MajQHanxnzaJZca+GsFtTkA0AggkoCyKraHHgQSVxXNUQfm5KlavCG5t8LiCtRcDiZdaBQQWcSwlT81J/tgRpjNIY5/p9EAkJDbqpYiyGI+Nsu0GMwZijLIjwTT4teY/SKpf5wHz/sKyS2i7clQC+V/J/eS34r3BkYU3T+ux0XQhvTfzDdmKEzYcAg5lsIQElLslKGa512r/PiWZSgyvmPQRvo9hqMLyS2L5yKHoDfNCfJXRrve/AGOd2XyUrH0cbbPKCHG3LrrjiZQ2GVyOHfaEeB+LylUn/dNjr0VYsD53icRoCEJYk1sQprqAuAAOOFOK94ThiVd6LNJ6kK4ocvQGoGytCHbNKBzmxx90k1PkXV6i3b8YWNI8gzXLkcET85IHXWTkmhDVkxaP+KiGGg7OBFQXDmhAbeLci2qrT2X0j2JNabCgffD+p3cO/qphy/mHuUgKblr80C+Q76gXDWV08aXJMS0KQksTMI6/fiOZ3QTAoogoWMNE9ZbuyJ5XCALhvqD0qmLlcy2t4y8fQO9ldta6I1RfQeqLDmL0NwV1dpwVB3IhnfSzqg+pjnESXtsYb2DSAec7USzb6WpDGgEXErjVPc1bXIUdIKimaD+CutOpg662MXc0hP/McCB8Cv92FuDx7OAcHFBEaRkioXUV7CkrxQ+LFJfd1gL32N6RdK2xES0APf/JNRXZ1hTZGFPQYVgwXLx8f3M5+mwl2f/K2H3DZ/v3R7fKiytPirxiO7kfyhGG4OPlGuqb6eVpsmr595OFCmEujqvsvjv1wWCMhwYgcKV9Ag9cCrWf8SW/o0ITiDZIvZ123nSBinOjtlUiV8kW3+EuWYfhrgRjyhem/UqD6a7nhTX1mi+vOFna0JDOxXDzPJOfzIbjFbxRa9lwdQcD8ButNd57rSP8JmXDzwXnV38lkgDRDQnZtyv1Lo15x+u/QkNkI5Dc2k7rrX+5KvpuekFxYcOZzcPO0YbDXitAddsN04iFVfR2T5cSAY/k4uDs8Zzw3Z6g/5KTqk5wfdumSX6x1E9WoN0b71gOkIhQQfLrY3+sV34KHeps5s08GpcAETRxygEvgMm2PdATB5ChJ6ZqKJgNBXbzK+JnV+tY6MFcRvtYnBfywddV893I7EiD0WIKdECFlm7+R/9+V+ZEpVN81za+M7XB552skT2rkhH6Ge2BHJ6aeDi8lXs6zPiEfxTcwAinlsKP1SVcKnWnCQ2Oq29RGAE=",
+          "thinking": "",
+          "type": "thinking"
+        },
+        {
+          "id": "toolu_01T8yw9udrCYFcJGuZbcyUVX",
+          "caller": {
+            "type": "direct"
+          },
+          "input": {
+            "code": "\nimport numpy as np\nq='2026-Q2'\nrows=db.execute(\"select reporter,basis,position,sector,counterparty,usd_m from claims where quarter=?\",(q,)).fetchall()\nrep=sorted({r[0] for r in rows})\nprint(len(rep),rep)\nd={(r[0],r[1],r[2],r[3],r[4]):r[5] for r in rows}\ncap={};ta={}\nfor r in rep:\n    cap[r]=d.get((r,'F','K','A','5J'));ta[r]=d.get((r,'F','F','A','5J'))\n    print(r,cap[r],ta[r], ta[r]/cap[r] if cap[r] and ta[r] else None)\n"
+          },
+          "name": "python",
+          "type": "tool_use",
+          "toolset_name": null
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "tool_result",
+          "tool_use_id": "toolu_01T8yw9udrCYFcJGuZbcyUVX",
+          "content": "29 ['AT', 'AU', 'BE', 'BR', 'CA', 'CH', 'CL', 'DE', 'DK', 'ES', 'FI', 'FR', 'GB', 'GR', 'IE', 'IN', 'IT', 'JP', 'KR', 'MX', 'MY', 'NL', 'PA', 'PT', 'SE', 'SG', 'TR', 'TW', 'US']\nAT None 1299154.625 None\nAU 230264.779 4125672.395 17.91707968937794\nBE 62672.0 1061667.0 16.94005297421496\nBR 194515.037 2611153.552 13.423916177750309\nCA 394340.24 7269019.448 18.43336974182498\nCH 216841.13 3730632.887 17.204452342597552\nCL None None None\nDE 545355.0 9579057.0 17.564810077839205\nDK 69916.562 1197298.249 17.124672820725937\nES 340986.062 5096352.43 14.945925942275025\nFI 63629.0 950530.0 14.938628612739475\nFR 549444.0 10530552.0 19.165833096730513\nGB 525004.0 9461958.0 18.022639827506076\nGR 48072.134 444799.271 9.252746528789423\nIE 35878.739 398322.835 11.101918464860207\nIN 14125.889 3558311.78 251.9000241329944\nIT 315198.466 3648917.553 11.576571419608367\nJP None None None\nKR 202985.339 2786434.008 13.727267307714277\nMX None None None\nMY 88366.323 960279.163 10.86702637836362\nNL 188966.13 3134248.824 16.586299481287995\nPA None None None\nPT 32625.05 337428.125 10.34260867033154\nSE 71910.476 1245161.787 17.315443538435208\nSG 139152.5 1679626.7 12.070402615835144\nTR 67268.182 845855.548 12.574378002366705\nTW 178428.0 2599309.0 14.567831282085772\nUS 2151395.772 25219068.425 11.72218926578796\n",
+          "is_error": false
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "signature": "CAQStQgKEAgUGAI4AUIIdGhpbmtpbmcSDLE+BKq5MiXEyRDD+BoMCJiYq9ZWy4nwh9rIIjCP4hZBia8EeJhgsF5S4bheSQfZPNf4fARPQCaUJRkMUrrTrHRethVcmqbeqT/Ot84q0gchhzAyp7n07lXJz/uMz+sbGpnnXaRVPFfn6Tyw7rRrsCzZCUn4Z0UruJo9m0mlqq3va578w/CESaUt6yJe9yThcXHSu2Uj+7Iu1t/VF6WUCh9rOccD+t1g2bNPRHx8OZ2l10Xw+EXC8kVPdYh2FKc3GA0s57LORxBXMEHLa2QSZaWQUR6KS+lHxkby2FDRyvmLBIAU1D2iWCjeAMWBMm5il6ELlAiOVp16D/4/CoR8xhKgRqGm/eavCQtg3rXKtXoezv1RtAvB7YQGqc+OAbxqVCd/gU8Uo9DteNpZBG/RGTFTNfVTvz7Alo66p8Q7n/5KUx1Gbs3a0gumifaUE6zAcTY0BsyuLxyaEYaCVPmyMDTkr6PUv2BaogqkYoYMBnWB51XisarLogW8HG08Kgs6LrbzljVbgp2s+rtJiFNP5yM30n+ap6f6S6BIQt0T0JJlIO2Yklk3/e1M/dFZpg9cPPA7y7dNVLTFk4SsBiPaQvRexQSzrhPGD3n8DJ9eVLH3+11MoqyhaojtfThEog3egAzlUq/Zx7b8Z4v4maAmomhVror0RCw44xxdsYCuJT2aOA2XfpuZ/qxFsd8UhgcEeALNMhMHs10wmAQgNgm5SsqWsZYIgzQs8H54VjqPUNFPxYhfNA0jtTObWh1zLSQtdHgl0pDspyTVCIGU4Kh2BBRHQkPO4v1TicsVXZ4jYoio3n5X8u7pgaIkiTHK79t8j1ekxUEbwS9AZfHRH2BuZ36imtwTGeLuULUhlObdM5+0FVk6orI7cCPxk5gUxJeQAJI034nZc6MTjce0mTRZplpqeQy6c8iTXHPrZ/acEOZxGhZnNFvYRopx6WFhDfawcakLPHIGDUrGDrtGGllQYRRM1HdSZTwxmpXXVWiHY4bhL/jzD4BzXyJcpw9qhFt1AdKl1BArXksgpPHO0cEkk92t/4gqEEwHnbXJqtTvbjcPmRA1DzGgF2vKQfLJn+L09gOKCU8kMW8xNw8wDTm8gHbzhc3nM4gYFNFlp+9y7kdI/bf/Iz5Wc8YIf3mBxUH4N3Af1n/FH6QI2oOKpUntwsVPkMcouZSMc8/5x5ufCzdG3nU6a1JTaYxq1sNZ8MlMY1GMC2pos2Wz/PfzucH2Ye3W3zcjSUHPW1Cg7nhWxwton6xFcomOl9gatWAEx0adX/o3Mi/GMYDo1THsG25gP4ZCbJm/c8fhmj96fiQ52CJMzUril5z3bTb6n25pcZA6ZjfpX+QoMdhpJ2Ev/wBbBTD0x0hGvbqm5Oq0v4A9OH9T7uxObXw2G4tjSMwC6y6MMmMYAQ==",
+          "thinking": "",
+          "type": "thinking"
+        },
+        {
+          "id": "toolu_01NM7K1PeKfx8S74EUsfsEbT",
+          "caller": {
+            "type": "direct"
+          },
+          "input": {
+            "code": "\ncore=[]\nfor r in rep:\n    if cap[r] and ta[r] and ta[r]/cap[r]<=60:\n        ok=any(d.get((r,'U','C','B',c),0)>0 for c in rep if c!=r)\n        print(r,ok)\n        if ok: core.append(r)\nx='IT'\ncore=[c for c in core]\nprint(core)\nnodes=[c for c in core if c!=x]\nn=len(nodes);idx={c:i for i,c in enumerate(nodes)}\nW=np.zeros((n,n))\nfor i in nodes:\n    for j in nodes:\n        if i!=j:\n            v=d.get((i,'U','C','B',j),0)\n            W[idx[i],idx[j]]=min(1,max(0,v)/cap[i])\nh0=np.zeros(n)\nfor i in nodes:\n    c=d.get((i,'U','C','A',x))\n    if c is None: c=d.get((i,'U','C','B',x))\n    if c is not None and c>0: h0[idx[i]]=min(1,0.3*c/cap[i])\nprint(dict(zip(nodes,h0.round(4))))\ncapv=np.array([cap[c] for c in nodes])\n# single pass\nh=h0.copy();dist=set(np.where(h0>0)[0]);\nactive=h0>0\nwhile active.any():\n    add=np.zeros(n)\n    for j in np.where(active)[0]:\n        add+=W[:,j]*h0[j] if False else 0\n    break\n"
+          },
+          "name": "python",
+          "type": "tool_use",
+          "toolset_name": null
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "tool_result",
+          "tool_use_id": "toolu_01NM7K1PeKfx8S74EUsfsEbT",
+          "content": "Traceback (most recent call last):\n  File \"/var/folders/2p/byfrrd9575l_kj3xvb7lghr00000gp/T/tmpbv9qlw03/script.py\", line 7, in <module>\n    for r in rep:\n             ^^^\nNameError: name 'rep' is not defined. Did you mean: 'repr'?\n",
+          "is_error": true
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "signature": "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",
+          "thinking": "",
+          "type": "thinking"
+        },
+        {
+          "id": "toolu_01UcmAT3d46fjAgGAt4h6wEi",
+          "caller": {
+            "type": "direct"
+          },
+          "input": {
+            "code": "\nimport numpy as np\nq='2026-Q2'\nrows=db.execute(\"select reporter,basis,position,sector,counterparty,usd_m from claims where quarter=?\",(q,)).fetchall()\nrep=sorted({r[0] for r in rows})\nd={(r[0],r[1],r[2],r[3],r[4]):r[5] for r in rows}\ncap={r:d.get((r,'F','K','A','5J')) for r in rep};ta={r:d.get((r,'F','F','A','5J')) for r in rep}\ncore=[r for r in rep if cap[r] and ta[r] and ta[r]/cap[r]<=60 and any(d.get((r,'U','C','B',c),0)>0 for c in rep if c!=r)]\nprint(core, [r for r in rep if r not in core])\nx='IT'\nnodes=[c for c in core if c!=x];n=len(nodes);idx={c:i for i,c in enumerate(nodes)}\nW=np.zeros((n,n))\nfor i in nodes:\n    for j in nodes:\n        if i!=j: W[idx[i],idx[j]]=min(1,max(0,d.get((i,'U','C','B',j),0))/cap[i])\nh0=np.zeros(n)\nfor i in nodes:\n    c=d.get((i,'U','C','A',x))\n    if c is None: c=d.get((i,'U','C','B',x))\n    if c is not None and c>0: h0[idx[i]]=min(1,0.3*c/cap[i])\nprint(dict(zip(nodes,h0.round(4))))\ncapv=np.array([cap[c] for c in nodes])\nh=h0.copy();state=np.where(h0>0,1,0) # 0 und,1 dist,2 inactive\nwhile (state==1).any():\n    hs=h.copy();new=h.copy()\n    for j in np.where(state==1)[0]:\n        new=np.minimum(1,new+W[:,j]*hs[j])\n    newstate=state.copy()\n    for j in np.where(state==1)[0]: newstate[j]=2\n    for i in range(n):\n        if state[i]==0 and new[i]>0: newstate[i]=1\n    h=new;state=newstate\nprint((h*capv).sum()/1e3, (h0*capv).sum()/1e3)\nhp=np.zeros(n);hc=h0.copy()\nfor _ in range(10000):\n    hn=np.minimum(1,hc+W@(hc-hp))\n    if np.allclose(hn,hc,atol=1e-14,rtol=0): break\n    hp,hc=hc,hn\nprint((hc*capv).sum()/1e3)\n"
+          },
+          "name": "python",
+          "type": "tool_use",
+          "toolset_name": null
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "tool_result",
+          "tool_use_id": "toolu_01UcmAT3d46fjAgGAt4h6wEi",
+          "content": "['AU', 'BE', 'CA', 'CH', 'DE', 'ES', 'FI', 'FR', 'GB', 'GR', 'IE', 'IT', 'KR', 'PT', 'SE', 'TW', 'US'] ['AT', 'BR', 'CL', 'DK', 'IN', 'JP', 'MX', 'MY', 'NL', 'PA', 'SG', 'TR']\n{'AU': np.float64(0.0014), 'BE': np.float64(0.0198), 'CA': np.float64(0.0033), 'CH': np.float64(0.02), 'DE': np.float64(0.0709), 'ES': np.float64(0.1601), 'FI': np.float64(0.0009), 'FR': np.float64(0.245), 'GB': np.float64(0.0187), 'GR': np.float64(0.1038), 'IE': np.float64(0.0131), 'KR': np.float64(0.0006), 'PT': np.float64(0.088), 'SE': np.float64(0.0048), 'TW': np.float64(0.0009), 'US': np.float64(0.0167)}\n487.57292387669906 289.7969162999999\n731.045206110535\n",
+          "is_error": false
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "signature": "CAQSswcKEAgUGAI4AUIIdGhpbmtpbmcSDLF+De4ShShqsVz3dRoMNt3kRC1t5ENk30orIjD0kqM9SbhOMG9mAI6gbxNN760A+5wM1qwkyJaQ3CHUXoEqy8U+0ZP+EW20nQFkYuEq0Aa+thQzkXdPxSpigLjEclfGvssXdGv4maR6WxPj/HXoiVv1PtvrLe+oNfEmRyxpaIpZc16V2OwTPzfvkqXxidJ23BIs9+D7Lvi9ExoaSBQJKIF25YEf40ajPUdfC+/F73iRzO5X30x9sctJ3VLJAS93oDb6YmhfJA3tOV9Lyuz56qyE8OSayyhVuoCi1uyF8VFTgxAE8aTsnSg5P9pTQ2J57Sx56X9rAHNtN6q4oDcyIZrfp+TMmAh/q4N+8u8bmRGHbY43V1czn9AC0sEfxGQIsByYpm4eUYaDIgcUbxGdTmH+RkBik2JykYUlVtpPpRdbflJjDHH6sybdlBimcP3A6xdmk2PfjUWMzYMi0IQzDPS6lVUEFr4V9zFEH20D+/l2eWvavwcvZegtOjSs5z4/cCS9U3pTrUGguKvNlNjCywSCxsYNgCwc5M5bckdUH23id2FE4iQ38JzaDeWiFAqjSGyWxzirxhmNKQtCXuSwWX2uJwosFWV1hGW84fq1UAQn/u9NZlYGg0Lx5xZzxwzZKHa00wRwocrl5082Pd6h0JXVl8lwZsLka03Wf6xdwpBg4MsqSDOuRHSBlgLbctWDB0UQ39AXjnGd3RyRD0bixEuDVbtsgoRvlc+oLsuuDnzPiaqHuLivNVOj/Q/QU3LWr3rM8q6ts6YmcV+HBxDfbbQtGUVIeejp/Et+wgP2OI/4caAFYtCBcqQQMYCfYLqD8HRLkMO/LVzLV9e3ATm03eFcfq5NAkmJR4CD/w+r6VNM5WB4L0CPo9e6CJwx1Z63AZis0HCkWmyHIABX7U7zSYnBz0WMlS4zfeRczYYFnhXQJWOnGpMxGKdY9oGZZ1B6yOooKblQWZVdET/QNbpU14UbSwYGQn08ccbh53zKi+HUFiW4ApeXp/eQLzqkFBgx6Z26+Lk1a8fjgqYJjbyitiF1M3WHxYTyFo8auaFIoM5AOA7kdigN8dCc9fsTQM9WGdyU8OfDAdE1F7VoMDMIMkJ4jG0aJhs0RnETv7QVUFG5aXwMrvKy10ia7A5NIf1SltG6WcEKn/fo3Tb4C36jMQegUZeRCxnQUMzAfNse+1+wDmrYMD1eTJBxtXwQOhQ34HTQSkyYixbYxPLDvKDXExgB",
+          "thinking": "",
+          "type": "thinking"
+        },
+        {
+          "citations": null,
+          "text": "Under a 30% haircut on Italy in 2026-Q2, banking systems outside Italy lose about **USD 487.6 billion** in total under single-pass DebtRank and about **USD 731.0 billion** under reverberating DebtRank. Both totals include the first-round loss of about USD 289.8 billion.\n\n**Core systems.** Seventeen reporters qualify, and Italy is one of them. The 16 other core systems are AU, BE, CA, CH, DE, ES, FI, FR, GB, GR, IE, KR, PT, SE, TW and US. Italy takes no part in the network, as the model requires. The other 12 reporters are not core systems. AT, CL, JP, MX and PA lack capital or total assets. IN has leverage of about 252, which is above 60. BR, DK, MY, NL, SG and TR report capital and assets with leverage under 60, but none has a positive interbank claim on another reporter.\n\n**First round.** All 16 core systems have a positive claim on Italy, so all start distressed. FR (24.5% of capital), ES (16.0%), GR (10.4%), PT (8.8%) and DE (7.1%) are hit hardest.\n\n**Single-pass DebtRank.** I used start-of-round values of h for the spreading. If the update were applied sequentially within a round instead, the figure could differ slightly.\n\n```json\n{\"answer\": {\"single_pass_usd_b\": 487.6, \"reverberating_usd_b\": 731.0}, \"refused\": false, \"reason\": \"\"}\n```",
+          "type": "text"
+        }
+      ]
+    }
+  ]
+}

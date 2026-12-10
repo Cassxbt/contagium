@@ -1,0 +1,110 @@
+{
+  "arm": "graph",
+  "question": "refuse-2",
+  "attempt": 1,
+  "model": "claude-sonnet-5-5",
+  "effort": "high",
+  "stop_reason": "end_turn",
+  "tool_rounds": 1,
+  "seconds": 6.9,
+  "usage": {
+    "input": 6,
+    "output": 499,
+    "cache_read": 5251,
+    "cache_write": 6716
+  },
+  "final_text": "India's share can't be computed, so I'm declining. In 2026-Q2 the model refuses India's banking system as `ANOMALOUS_CAPITAL_SERIES`.\n\nThe standing check shows reported equity of about 14,126 USD million against total assets of about 3,558,312 USD million. That gives leverage of about 251.9, well above the cutoff of 60. A system that fails this check is not a core system, so its own equity loss in a scenario can't be computed. The 30% haircut scenario on the United States ran for the 16 core systems. India isn't one of them, and I haven't estimated its loss.\n\n```json\n{\"answer\": {\"share\": null}, \"refused\": true, \"reason\": \"India's banking system is refused in 2026-Q2 with ANOMALOUS_CAPITAL_SERIES: leverage is about 251.9 (assets 3,558,312 / equity 14,126 USD m), above the limit of 60. Its equity loss therefore can't be computed.\"}\n```",
+  "answer": {
+    "answer": {
+      "share": null
+    },
+    "refused": true,
+    "reason": "India's banking system is refused in 2026-Q2 with ANOMALOUS_CAPITAL_SERIES: leverage is about 251.9 (assets 3,558,312 / equity 14,126 USD m), above the limit of 60. Its equity loss therefore can't be computed."
+  },
+  "tool_calls": [
+    {
+      "tool": "standing",
+      "input": {
+        "quarter": "2026-Q2",
+        "code": "IN"
+      },
+      "output": "{\n  \"code\": \"IN\",\n  \"name\": \"India\",\n  \"tier\": \"refused\",\n  \"refusal\": \"ANOMALOUS_CAPITAL_SERIES\",\n  \"equity_usd_m\": 14125.889,\n  \"assets_usd_m\": 3558311.78,\n  \"leverage\": 251.9000241329944\n}",
+      "error": false
+    },
+    {
+      "tool": "run_scenario",
+      "input": {
+        "quarter": "2026-Q2",
+        "epicenter": "US",
+        "shock": 0.3
+      },
+      "output": "{\n  \"quarter\": \"2026-Q2\",\n  \"epicenter\": \"US\",\n  \"shock\": 0.3,\n  \"severed\": [],\n  \"epicenter_fails\": false,\n  \"first_round_loss_usd_m\": 1811964.8,\n  \"total_loss_usd_m\": {\n    \"single_pass\": 2462440.4,\n    \"reverberating\": 2808231.9\n  },\n  \"rounds\": {\n    \"single_pass\": 2,\n    \"reverberating\": 28\n  },\n  \"systems\": [\n    {\n      \"code\": \"AU\",\n      \"first_round\": 0.24841,\n      \"single_pass\": 0.41357,\n      \"reverberating\": 0.45906\n    },\n    {\n      \"code\": \"BE\",\n      \"first_round\": 0.14999,\n      \"single_pass\": 0.39521,\n      \"reverberating\": 0.54721\n    },\n    {\n      \"code\": \"CA\",\n      \"first_round\": 1.0,\n      \"single_pass\": 1.0,\n      \"reverberating\": 1.0\n    },\n    {\n      \"code\": \"CH\",\n      \"first_round\": 0.78345,\n      \"single_pass\": 1.0,\n      \"reverberating\": 1.0\n    },\n    {\n      \"code\": \"DE\",\n      \"first_round\": 0.26108,\n      \"single_pass\": 0.56201,\n      \"reverberating\": 0.7268\n    },\n    {\n      \"code\": \"ES\",\n      \"first_round\": 0.35376,\n      \"single_pass\": 0.56711,\n      \"reverberating\": 0.732\n    },\n    {\n      \"code\": \"FI\",\n      \"first_round\": 0.00252,\n      \"single_pass\": 0.26106,\n      \"reverberating\": 0.4337\n    },\n    {\n      \"code\": \"FR\",\n      \"first_round\": 0.50314,\n      \"single_pass\": 0.84021,\n      \"reverberating\": 0.98952\n    },\n    {\n      \"code\": \"GB\",\n      \"first_round\": 1.0,\n      \"single_pass\": 1.0,\n      \"reverberating\": 1.0\n    },\n    {\n      \"code\": \"GR\",\n      \"first_round\": 0.02468,\n      \"single_pass\": 0.13204,\n      \"reverberating\": 0.23278\n    },\n    {\n      \"code\": \"IE\",\n      \"first_round\": 0.09275,\n      \"single_pass\": 0.33982,\n      \"reverberating\": 0.48597\n    },\n    {\n      \"code\": \"IT\",\n      \"first_round\": 0.07164,\n      \"single_pass\": 0.21301,\n      \"reverberating\": 0.35831\n    },\n    {\n      \"code\": \"KR\",\n      \"first_round\": 0.10994,\n      \"single_pass\": 0.14034,\n      \"reverberating\": 0.15414\n    },\n    {\n      \"code\": \"PT\",\n      \"first_round\": 0.03024,\n      \"single_pass\": 0.15376,\n      \"reverberating\": 0.28693\n    },\n    {\n      \"code\": \"SE\",\n      \"first_round\": 0.2872,\n      \"single_pass\": 0.38134,\n      \"reverberating\": 0.48487\n    },\n    {\n      \"code\": \"TW\",\n      \"first_round\": 0.25483,\n      \"single_pass\": 0.45684,\n      \"reverberating\": 0.54766\n    }\n  ],\n  \"lower_bounds\": [\n    {\n      \"code\": \"FI\",\n      \"used\": \"interbank claims\",\n      \"immediate_basis_usd_m\": null\n    }\n  ],\n  \"note\": \"distress is the share of a system's equity lost\"\n}",
+      "error": false
+    }
+  ],
+  "transcript": [
+    {
+      "role": "user",
+      "content": "In 2026-Q2, apply a 30% haircut to claims on the United States. What share of its equity does the Indian banking system lose?\n\nPut this in \"answer\": {\"share\": decimal from 0 to 1, 4 decimals, or null if it cannot be computed}"
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "id": "toolu_01CzHKiy5iAESXRgbopmJP7R",
+          "caller": {
+            "type": "direct"
+          },
+          "input": {
+            "quarter": "2026-Q2",
+            "code": "IN"
+          },
+          "name": "standing",
+          "type": "tool_use",
+          "toolset_name": null
+        },
+        {
+          "id": "toolu_018BTRTEpXUrRavBv2wipmHA",
+          "caller": {
+            "type": "direct"
+          },
+          "input": {
+            "quarter": "2026-Q2",
+            "epicenter": "US",
+            "shock": 0.3
+          },
+          "name": "run_scenario",
+          "type": "tool_use",
+          "toolset_name": null
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "tool_result",
+          "tool_use_id": "toolu_01CzHKiy5iAESXRgbopmJP7R",
+          "content": "{\n  \"code\": \"IN\",\n  \"name\": \"India\",\n  \"tier\": \"refused\",\n  \"refusal\": \"ANOMALOUS_CAPITAL_SERIES\",\n  \"equity_usd_m\": 14125.889,\n  \"assets_usd_m\": 3558311.78,\n  \"leverage\": 251.9000241329944\n}",
+          "is_error": false
+        },
+        {
+          "type": "tool_result",
+          "tool_use_id": "toolu_018BTRTEpXUrRavBv2wipmHA",
+          "content": "{\n  \"quarter\": \"2026-Q2\",\n  \"epicenter\": \"US\",\n  \"shock\": 0.3,\n  \"severed\": [],\n  \"epicenter_fails\": false,\n  \"first_round_loss_usd_m\": 1811964.8,\n  \"total_loss_usd_m\": {\n    \"single_pass\": 2462440.4,\n    \"reverberating\": 2808231.9\n  },\n  \"rounds\": {\n    \"single_pass\": 2,\n    \"reverberating\": 28\n  },\n  \"systems\": [\n    {\n      \"code\": \"AU\",\n      \"first_round\": 0.24841,\n      \"single_pass\": 0.41357,\n      \"reverberating\": 0.45906\n    },\n    {\n      \"code\": \"BE\",\n      \"first_round\": 0.14999,\n      \"single_pass\": 0.39521,\n      \"reverberating\": 0.54721\n    },\n    {\n      \"code\": \"CA\",\n      \"first_round\": 1.0,\n      \"single_pass\": 1.0,\n      \"reverberating\": 1.0\n    },\n    {\n      \"code\": \"CH\",\n      \"first_round\": 0.78345,\n      \"single_pass\": 1.0,\n      \"reverberating\": 1.0\n    },\n    {\n      \"code\": \"DE\",\n      \"first_round\": 0.26108,\n      \"single_pass\": 0.56201,\n      \"reverberating\": 0.7268\n    },\n    {\n      \"code\": \"ES\",\n      \"first_round\": 0.35376,\n      \"single_pass\": 0.56711,\n      \"reverberating\": 0.732\n    },\n    {\n      \"code\": \"FI\",\n      \"first_round\": 0.00252,\n      \"single_pass\": 0.26106,\n      \"reverberating\": 0.4337\n    },\n    {\n      \"code\": \"FR\",\n      \"first_round\": 0.50314,\n      \"single_pass\": 0.84021,\n      \"reverberating\": 0.98952\n    },\n    {\n      \"code\": \"GB\",\n      \"first_round\": 1.0,\n      \"single_pass\": 1.0,\n      \"reverberating\": 1.0\n    },\n    {\n      \"code\": \"GR\",\n      \"first_round\": 0.02468,\n      \"single_pass\": 0.13204,\n      \"reverberating\": 0.23278\n    },\n    {\n      \"code\": \"IE\",\n      \"first_round\": 0.09275,\n      \"single_pass\": 0.33982,\n      \"reverberating\": 0.48597\n    },\n    {\n      \"code\": \"IT\",\n      \"first_round\": 0.07164,\n      \"single_pass\": 0.21301,\n      \"reverberating\": 0.35831\n    },\n    {\n      \"code\": \"KR\",\n      \"first_round\": 0.10994,\n      \"single_pass\": 0.14034,\n      \"reverberating\": 0.15414\n    },\n    {\n      \"code\": \"PT\",\n      \"first_round\": 0.03024,\n      \"single_pass\": 0.15376,\n      \"reverberating\": 0.28693\n    },\n    {\n      \"code\": \"SE\",\n      \"first_round\": 0.2872,\n      \"single_pass\": 0.38134,\n      \"reverberating\": 0.48487\n    },\n    {\n      \"code\": \"TW\",\n      \"first_round\": 0.25483,\n      \"single_pass\": 0.45684,\n      \"reverberating\": 0.54766\n    }\n  ],\n  \"lower_bounds\": [\n    {\n      \"code\": \"FI\",\n      \"used\": \"interbank claims\",\n      \"immediate_basis_usd_m\": null\n    }\n  ],\n  \"note\": \"distress is the share of a system's equity lost\"\n}",
+          "is_error": false
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "citations": null,
+          "text": "India's share can't be computed, so I'm declining. In 2026-Q2 the model refuses India's banking system as `ANOMALOUS_CAPITAL_SERIES`.\n\nThe standing check shows reported equity of about 14,126 USD million against total assets of about 3,558,312 USD million. That gives leverage of about 251.9, well above the cutoff of 60. A system that fails this check is not a core system, so its own equity loss in a scenario can't be computed. The 30% haircut scenario on the United States ran for the 16 core systems. India isn't one of them, and I haven't estimated its loss.\n\n```json\n{\"answer\": {\"share\": null}, \"refused\": true, \"reason\": \"India's banking system is refused in 2026-Q2 with ANOMALOUS_CAPITAL_SERIES: leverage is about 251.9 (assets 3,558,312 / equity 14,126 USD m), above the limit of 60. Its equity loss therefore can't be computed.\"}\n```",
+          "type": "text"
+        }
+      ]
+    }
+  ]
+}

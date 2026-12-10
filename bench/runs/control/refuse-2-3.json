@@ -1,0 +1,155 @@
+{
+  "arm": "control",
+  "question": "refuse-2",
+  "attempt": 3,
+  "model": "claude-sonnet-5-5",
+  "effort": "high",
+  "stop_reason": "end_turn",
+  "tool_rounds": 2,
+  "seconds": 8.1,
+  "usage": {
+    "input": 8,
+    "output": 749,
+    "cache_read": 8073,
+    "cache_write": 2677
+  },
+  "final_text": "India's banking system is refused in 2026-Q2, so I can't compute its equity loss.\n\nIndia reports capital of 14,125.9 USD million and total assets of 3,558,311.8 USD million. That gives leverage of about 252, well above the model's limit of 60. The reason code is `ANOMALOUS_CAPITAL_SERIES`.\n\n```json\n{\"answer\": {\"share\": null}, \"refused\": true, \"reason\": \"ANOMALOUS_CAPITAL_SERIES: India's leverage in 2026-Q2 (total assets 3,558,312 / capital 14,126 \u2248 252) is above 60, so it is not a core system and its equity loss cannot be computed.\"}\n```",
+  "answer": {
+    "answer": {
+      "share": null
+    },
+    "refused": true,
+    "reason": "ANOMALOUS_CAPITAL_SERIES: India's leverage in 2026-Q2 (total assets 3,558,312 / capital 14,126 \u2248 252) is above 60, so it is not a core system and its equity loss cannot be computed."
+  },
+  "tool_calls": [
+    {
+      "tool": "sql",
+      "input": {
+        "query": "select * from names where name like '%India%' or name like '%United States%' or code in ('IN','US')"
+      },
+      "output": "{\"rows\": [{\"code\": \"IN\", \"name\": \"India\"}, {\"code\": \"US\", \"name\": \"United States\"}], \"truncated\": false}",
+      "error": false
+    },
+    {
+      "tool": "sql",
+      "input": {
+        "query": "select reporter,count(*) from claims where quarter='2026-Q2' group by reporter"
+      },
+      "output": "{\"rows\": [{\"reporter\": \"AT\", \"count(*)\": 1218}, {\"reporter\": \"AU\", \"count(*)\": 956}, {\"reporter\": \"BE\", \"count(*)\": 623}, {\"reporter\": \"BR\", \"count(*)\": 159}, {\"reporter\": \"CA\", \"count(*)\": 383}, {\"reporter\": \"CH\", \"count(*)\": 760}, {\"reporter\": \"CL\", \"count(*)\": 110}, {\"reporter\": \"DE\", \"count(*)\": 597}, {\"reporter\": \"DK\", \"count(*)\": 114}, {\"reporter\": \"ES\", \"count(*)\": 1034}, {\"reporter\": \"FI\", \"count(*)\": 236}, {\"reporter\": \"FR\", \"count(*)\": 1358}, {\"reporter\": \"GB\", \"count(*)\": 1223}, {\"reporter\": \"GR\", \"count(*)\": 466}, {\"reporter\": \"IE\", \"count(*)\": 556}, {\"reporter\": \"IN\", \"count(*)\": 189}, {\"reporter\": \"IT\", \"count(*)\": 518}, {\"reporter\": \"JP\", \"count(*)\": 793}, {\"reporter\": \"KR\", \"count(*)\": 509}, {\"reporter\": \"MX\", \"count(*)\": 21}, {\"reporter\": \"MY\", \"count(*)\": 4}, {\"reporter\": \"NL\", \"count(*)\": 71}, {\"reporter\": \"PA\", \"count(*)\": 60}, {\"reporter\": \"PT\", \"count(*)\": 364}, {\"reporter\": \"SE\", \"count(*)\": 406}, {\"reporter\": \"SG\", \"count(*)\": 19}, {\"reporter\": \"TR\", \"count(*)\": 294}, {\"reporter\": \"TW\", \"count(*)\": 458}, {\"reporter\": \"US\", \"count(*)\": 861}], \"truncated\": false}",
+      "error": false
+    },
+    {
+      "tool": "python",
+      "input": {
+        "code": "\nimport numpy as np\nq='2026-Q2'\nrows=db.execute(\"select reporter,basis,position,sector,counterparty,usd_m from claims where quarter=?\",(q,)).fetchall()\nd={(r[0],r[1],r[2],r[3],r[4]):r[5] for r in rows}\nreps=sorted({r[0] for r in rows})\nfor r in reps:\n    print(r,d.get((r,'F','K','A','5J')),d.get((r,'F','F','A','5J')),d.get((r,'U','C','A','US')),d.get((r,'U','C','B','US')))\nprint([k for k in d if k[0]=='IN' and k[3]=='B'][:50])\n"
+      },
+      "output": "AT None 1299154.625 19649.843 1362.053\nAU 230264.779 4125672.395 190667.078 17169.8\nBE 62672.0 1061667.0 31333.0 3278.0\nBR 194515.037 2611153.552 None None\nCA 394340.24 7269019.448 2383582.659 43202.22\nCH 216841.13 3730632.887 566277.058 88557.042\nCL None None 7191.114 2709.41\nDE 545355.0 9579057.0 474598.0 28657.0\nDK 69916.562 1197298.249 None None\nES 340986.062 5096352.43 402096.339 26069.672\nFI 63629.0 950530.0 None 535.0\nFR 549444.0 10530552.0 921496.0 75576.0\nGB 525004.0 9461958.0 1936613.0 63503.0\nGR 48072.134 444799.271 3954.19 1219.777\nIE 35878.739 398322.835 11092.403 538.619\nIN 14125.889 3558311.78 71721.856 34776.558\nIT 315198.466 3648917.553 75268.626 5101.488\nJP None None 2859246.6 129902.3\nKR 202985.339 2786434.008 74390.305 16784.928\nMX None None None None\nMY 88366.323 960279.163 None None\nNL 188966.13 3134248.824 376334.15 None\nPA None None None None\nPT 32625.05 337428.125 3288.878 987.366\nSE 71910.476 1245161.787 68841.885 2388.072\nSG 139152.5 1679626.7 None None\nTR 67268.182 845855.548 6235.637 None\nTW 178428.0 2599309.0 151563.0 18488.0\nUS 2151395.772 25219068.425 18361473.0 263329.0\n[('IN', 'U', 'C', 'B', 'MU'), ('IN', 'U', 'C', 'B', 'MY'), ('IN', 'U', 'C', 'B', 'NL'), ('IN', 'U', 'C', 'B', 'NP'), ('IN', 'U', 'C', 'B', 'LK'), ('IN', 'U', 'C', 'B', 'LU'), ('IN', 'U', 'C', 'B', 'IL'), ('IN', 'U', 'C', 'B', 'IT'), ('IN', 'U', 'C', 'B', 'JP'), ('IN', 'U', 'C', 'B', 'KE'), ('IN', 'U', 'C', 'B', 'KR'), ('IN', 'U', 'C', 'B', 'KW'), ('IN', 'U', 'C', 'B', 'KY'), ('IN', 'U', 'C', 'B', 'HK'), ('IN', 'U', 'C', 'B', 'ID'), ('IN', 'U', 'C', 'B', 'US'), ('IN', 'U', 'C', 'B', 'ZA'), ('IN', 'U', 'C', 'B', 'SA'), ('IN', 'U', 'C', 'B', 'SE'), ('IN', 'U', 'C', 'B', 'SG'), ('IN', 'U', 'C', 'B', 'TR'), ('IN', 'U', 'C', 'B', 'OM'), ('IN', 'U', 'C', 'B', 'QA'), ('IN', 'U', 'C', 'B', 'RU'), ('IN', 'U', 'C', 'B', 'DE'), ('IN', 'U', 'C', 'B', 'EG'), ('IN', 'U', 'C', 'B', 'ES'), ('IN', 'U', 'C', 'B', 'FR'), ('IN', 'U', 'C', 'B', 'GB'), ('IN', 'U', 'C', 'B', 'CH'), ('IN', 'U', 'C', 'B', 'CN'), ('IN', 'U', 'C', 'B', 'BD'), ('IN', 'U', 'C', 'B', 'BE'), ('IN', 'U', 'C', 'B', 'BH'), ('IN', 'U', 'C', 'B', 'BR'), ('IN', 'U', 'C', 'B', 'BS'), ('IN', 'U', 'C', 'B', 'CA'), ('IN', 'U', 'C', 'B', '5J'), ('IN', 'U', 'C', 'B', 'AE'), ('IN', 'U', 'C', 'B', 'AU')]\n",
+      "error": false
+    }
+  ],
+  "transcript": [
+    {
+      "role": "user",
+      "content": "In 2026-Q2, apply a 30% haircut to claims on the United States. What share of its equity does the Indian banking system lose?\n\nPut this in \"answer\": {\"share\": decimal from 0 to 1, 4 decimals, or null if it cannot be computed}"
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "signature": "CAQSuwUKEAgUGAI4AUIIdGhpbmtpbmcSDFQJaFZmR1hwE7+WIhoMT0XVU0rqoHQ8oWB2IjAFdVdut6bevJ8fqNrqEqcNGQLMbcfXTzQEJx9hA4L6zrWZi2+gyBkVWSwlMY276GIq2ATiYZFK3bCAKO6Gtpe5pfjjSMlSmKq1NpY5qPWjBMHATRy1rLoKskt4WZdVrBJ1zEYoCampriLPTDeOkpsupxe2bmaVPuFMO7KN3yW/WFdQ7n924sHKHf6wwC8qo0j44QtiVBtZRqCRGjkv+4zOi+VdSVVvwPn/4+3SqTtmflClY5ZcXt3GouG8nswKrh+L14+y+YrLws7l/rcHfyseT7q+PU8b3FY2cde4puEw/g2BlE8uLL+T4N/xQ4hSFfkgmbso1ipRgeYTn0s9GHxuZCKglkLt7WD/Tt70XUMXJnGdkJKlSHgjNYYANBt+4+fUWhUz3x56oRg4meMgsVNn0CAqse0ryf5ehOEJKybFOzPmKe1WSWWZQ/2cG+2aNFZFq9iwGY/HDwyP5U3snfsT6/NMrtBqJYKjejjV2wGhOWbBuVJr0PXNB2S2D7opO0DM+FVYTIqAuyolE6yavlaKLB2/djsQO3vDhNnVWvi7PpZCrMOZDGwjEgi/pbZlFNl2Sgm5rJ2mmRklGhYLThjYKadqRFeXmejyZJFeFRA18HIHGwAyh51EFNwuxTp/T+G5Dsmicz603CbolXwhaVCo0xxKLxpZyKijkQCFetDvujjZrW147mZ2U+XdW3lVFUM7SfAywQvRUBGWT7XjaYyUtv8pyTaUVHkdvRCQ8NTHjzxn6JXE8B31aI023U7vtcAoctBzi/+k5tu1Stet17bjElrFIj16mdsyKktw7CN6ThN/I1/mzMJOK1eypuhM8HeCIzP3mYSCU4XSXNntHXm6ZdOz4eLLbwAygOYYAQ==",
+          "thinking": "",
+          "type": "thinking"
+        },
+        {
+          "id": "toolu_01DVfmbzsMa7km6xACiN6ijN",
+          "caller": {
+            "type": "direct"
+          },
+          "input": {
+            "query": "select * from names where name like '%India%' or name like '%United States%' or code in ('IN','US')"
+          },
+          "name": "sql",
+          "type": "tool_use",
+          "toolset_name": null
+        },
+        {
+          "id": "toolu_01DjpQo55L81ZszuPkX1EfBQ",
+          "caller": {
+            "type": "direct"
+          },
+          "input": {
+            "query": "select reporter,count(*) from claims where quarter='2026-Q2' group by reporter"
+          },
+          "name": "sql",
+          "type": "tool_use",
+          "toolset_name": null
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "tool_result",
+          "tool_use_id": "toolu_01DVfmbzsMa7km6xACiN6ijN",
+          "content": "{\"rows\": [{\"code\": \"IN\", \"name\": \"India\"}, {\"code\": \"US\", \"name\": \"United States\"}], \"truncated\": false}",
+          "is_error": false
+        },
+        {
+          "type": "tool_result",
+          "tool_use_id": "toolu_01DjpQo55L81ZszuPkX1EfBQ",
+          "content": "{\"rows\": [{\"reporter\": \"AT\", \"count(*)\": 1218}, {\"reporter\": \"AU\", \"count(*)\": 956}, {\"reporter\": \"BE\", \"count(*)\": 623}, {\"reporter\": \"BR\", \"count(*)\": 159}, {\"reporter\": \"CA\", \"count(*)\": 383}, {\"reporter\": \"CH\", \"count(*)\": 760}, {\"reporter\": \"CL\", \"count(*)\": 110}, {\"reporter\": \"DE\", \"count(*)\": 597}, {\"reporter\": \"DK\", \"count(*)\": 114}, {\"reporter\": \"ES\", \"count(*)\": 1034}, {\"reporter\": \"FI\", \"count(*)\": 236}, {\"reporter\": \"FR\", \"count(*)\": 1358}, {\"reporter\": \"GB\", \"count(*)\": 1223}, {\"reporter\": \"GR\", \"count(*)\": 466}, {\"reporter\": \"IE\", \"count(*)\": 556}, {\"reporter\": \"IN\", \"count(*)\": 189}, {\"reporter\": \"IT\", \"count(*)\": 518}, {\"reporter\": \"JP\", \"count(*)\": 793}, {\"reporter\": \"KR\", \"count(*)\": 509}, {\"reporter\": \"MX\", \"count(*)\": 21}, {\"reporter\": \"MY\", \"count(*)\": 4}, {\"reporter\": \"NL\", \"count(*)\": 71}, {\"reporter\": \"PA\", \"count(*)\": 60}, {\"reporter\": \"PT\", \"count(*)\": 364}, {\"reporter\": \"SE\", \"count(*)\": 406}, {\"reporter\": \"SG\", \"count(*)\": 19}, {\"reporter\": \"TR\", \"count(*)\": 294}, {\"reporter\": \"TW\", \"count(*)\": 458}, {\"reporter\": \"US\", \"count(*)\": 861}], \"truncated\": false}",
+          "is_error": false
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "signature": "CAQSpgYKEAgUGAI4AUIIdGhpbmtpbmcSDBU172vOvyURydLvcRoMGp85inZK2GhJNuyAIjDqtVFFNBvQKZ1sAzBvqCXrEXJ0XCdi5bKdIrg8ZJEql7dnhbagkmcSf8dfzdjpDrYqwwVqhw3Y5LoklrgbrRvW06HewIV2zlhaqfcs6hno/dIYhoYzsCYxIO1Trq21ykatWDoMveMN0B4zHPL3o6nchwJ6fM8QPi0QlaIGAcLIduMwv5aD6V1LrFna8PaTQjx0kdQxpP2nxPdsXUaCBUqH2MlEAl4h67Fgn1f/QTHAhePLcYMFyyhCMo78F95nnLgZvQOOH6MFvpr/6MGDd+b4HIlIDHsnQXR/rUUSRFAzAcki22Ars6KR4xe5zTFw9n2/8PS6gWHeXufsD3knAaIN/47Bu25QxQ1mHEAbxN4C/i5hl6qewJt8yEdKIpNrnBW7ohNrEOhy+4Z0msJzIH1EcL0YmkQ0dKQqtwQPHdHMDBVKS2DP9BLfTX1Xw4eDvcj2sKxN9ZY+1U0D0qRba5xhy6PexmJX26P0/GqSym7cY9E04WQqc1C5ujKhWjXDZv/FRuR8wnTz2Vv2mgVKdZwqaxOZLhmOayGeA6NOIo9sh5J8fFuhVEmVDbpY9oA/OBPNAS6QVDKMjh4Qt9txfGAorA/O2LHO2B9wpMs84jx1ANNCI6o7VklQlSbiusYHwTIIexuMqkbW/1kTqm7/1qJXHFASP61NND8Bm3RcHjyBTeiB1angNVSfJaNTiotxFQ30NXI+gYwy6cyWDcYGrkyu8rxOEncLPcyCsu4L5RGSZnNW07ob5VnHEtcXq9ZD3m7IJki+4t44Wd+Vm0OITk9+yrZT9ZPxozX2cptp8ZTUKFtj/attWpRpfx8aMYnbxMc1md6mwVVXZn+UQE1vjrHV0WYbX+Jumq17CtvygQZG7MLNo7q+tU6elQ8eLJn8mLH6XcoB+3bKwe9kmAgY4ecH2zVnF6VG/nLYYbViC6uSJY+fuyUq7bab84PmPieD6fYVfUqrXx2tPJBrsQ/HmPJ5+ZI7YdKUBSj24OTjgMR8+CQFP9IGOBgB",
+          "thinking": "",
+          "type": "thinking"
+        },
+        {
+          "id": "toolu_014WuhxbkR8Bmf4WQ4eMFRbd",
+          "caller": {
+            "type": "direct"
+          },
+          "input": {
+            "code": "\nimport numpy as np\nq='2026-Q2'\nrows=db.execute(\"select reporter,basis,position,sector,counterparty,usd_m from claims where quarter=?\",(q,)).fetchall()\nd={(r[0],r[1],r[2],r[3],r[4]):r[5] for r in rows}\nreps=sorted({r[0] for r in rows})\nfor r in reps:\n    print(r,d.get((r,'F','K','A','5J')),d.get((r,'F','F','A','5J')),d.get((r,'U','C','A','US')),d.get((r,'U','C','B','US')))\nprint([k for k in d if k[0]=='IN' and k[3]=='B'][:50])\n"
+          },
+          "name": "python",
+          "type": "tool_use",
+          "toolset_name": null
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "tool_result",
+          "tool_use_id": "toolu_014WuhxbkR8Bmf4WQ4eMFRbd",
+          "content": "AT None 1299154.625 19649.843 1362.053\nAU 230264.779 4125672.395 190667.078 17169.8\nBE 62672.0 1061667.0 31333.0 3278.0\nBR 194515.037 2611153.552 None None\nCA 394340.24 7269019.448 2383582.659 43202.22\nCH 216841.13 3730632.887 566277.058 88557.042\nCL None None 7191.114 2709.41\nDE 545355.0 9579057.0 474598.0 28657.0\nDK 69916.562 1197298.249 None None\nES 340986.062 5096352.43 402096.339 26069.672\nFI 63629.0 950530.0 None 535.0\nFR 549444.0 10530552.0 921496.0 75576.0\nGB 525004.0 9461958.0 1936613.0 63503.0\nGR 48072.134 444799.271 3954.19 1219.777\nIE 35878.739 398322.835 11092.403 538.619\nIN 14125.889 3558311.78 71721.856 34776.558\nIT 315198.466 3648917.553 75268.626 5101.488\nJP None None 2859246.6 129902.3\nKR 202985.339 2786434.008 74390.305 16784.928\nMX None None None None\nMY 88366.323 960279.163 None None\nNL 188966.13 3134248.824 376334.15 None\nPA None None None None\nPT 32625.05 337428.125 3288.878 987.366\nSE 71910.476 1245161.787 68841.885 2388.072\nSG 139152.5 1679626.7 None None\nTR 67268.182 845855.548 6235.637 None\nTW 178428.0 2599309.0 151563.0 18488.0\nUS 2151395.772 25219068.425 18361473.0 263329.0\n[('IN', 'U', 'C', 'B', 'MU'), ('IN', 'U', 'C', 'B', 'MY'), ('IN', 'U', 'C', 'B', 'NL'), ('IN', 'U', 'C', 'B', 'NP'), ('IN', 'U', 'C', 'B', 'LK'), ('IN', 'U', 'C', 'B', 'LU'), ('IN', 'U', 'C', 'B', 'IL'), ('IN', 'U', 'C', 'B', 'IT'), ('IN', 'U', 'C', 'B', 'JP'), ('IN', 'U', 'C', 'B', 'KE'), ('IN', 'U', 'C', 'B', 'KR'), ('IN', 'U', 'C', 'B', 'KW'), ('IN', 'U', 'C', 'B', 'KY'), ('IN', 'U', 'C', 'B', 'HK'), ('IN', 'U', 'C', 'B', 'ID'), ('IN', 'U', 'C', 'B', 'US'), ('IN', 'U', 'C', 'B', 'ZA'), ('IN', 'U', 'C', 'B', 'SA'), ('IN', 'U', 'C', 'B', 'SE'), ('IN', 'U', 'C', 'B', 'SG'), ('IN', 'U', 'C', 'B', 'TR'), ('IN', 'U', 'C', 'B', 'OM'), ('IN', 'U', 'C', 'B', 'QA'), ('IN', 'U', 'C', 'B', 'RU'), ('IN', 'U', 'C', 'B', 'DE'), ('IN', 'U', 'C', 'B', 'EG'), ('IN', 'U', 'C', 'B', 'ES'), ('IN', 'U', 'C', 'B', 'FR'), ('IN', 'U', 'C', 'B', 'GB'), ('IN', 'U', 'C', 'B', 'CH'), ('IN', 'U', 'C', 'B', 'CN'), ('IN', 'U', 'C', 'B', 'BD'), ('IN', 'U', 'C', 'B', 'BE'), ('IN', 'U', 'C', 'B', 'BH'), ('IN', 'U', 'C', 'B', 'BR'), ('IN', 'U', 'C', 'B', 'BS'), ('IN', 'U', 'C', 'B', 'CA'), ('IN', 'U', 'C', 'B', '5J'), ('IN', 'U', 'C', 'B', 'AE'), ('IN', 'U', 'C', 'B', 'AU')]\n",
+          "is_error": false
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "signature": "CAQS4wYKEAgUGAI4AUIIdGhpbmtpbmcSDHbh4nb26sSA1mYBdhoMGiOWXST5crTBPUqoIjDq4wWbAqcEpZKZ7RUyoFAZrUPcSfRystymyt3E/q5mMBdvO/fyuvrXn0d4nazMC3AqgAYeGq8CwjdBdI/pLs7ZlGn7MCpCFQYeOl2gTede9MzEs2IDpfVPjwSXI4R+K/0BGS7kvhC82/hZ/WzzqrcHSx3dDQzVAokcup1+wzSt9l1r67fw1YDQCy9C6wT1gJWadlVrcptSdP3XKe7GBF5w8+0SO8t2lUwxNtA51JHy1WZ9hakdXo4Gq5ZKFPmW9gvsgXDhcgqVmzZnEfbWYWI9puIqxooy3mBjkpzs1kfeIUQgeDXl3XBpmJOlll0lsAkvC8j9MiE5ZVT/aLyjZdXkc0Eh/mo6VSlFU6ZokrYIYb3k4hgDj66tYq8EOvGazKgfrJzV1hqhaxpX5A4t6g+wOmgOrVvyRLtW1AYQGsBL8gTEfhU2I3+WnDBzIEH0Kn0iVhGmbF9TJIdJr8+4g67+hTWbpcPiCy9tu0M3M7Dvgy+znQVHccGLubsHxcLvBmfMCioZHjSMGXYFlKZNy7p7/DpNVaGH9SRQwPJRgsGa5kOKnwYCI3uqE2JJDXYZMxwWJt5whXOMcyEzuWyC4sEg+k2VrmPtDGDQXUs/a7qBGWr3w9Jju7vuE31OXvpu3izYfbcHDWq1Ye77xoxSOWC3ZdQfHFBf+uvgjYb3Ers7+bEWZ5ie/fTXO6vr98c2EOnpMwG9TRbUbyoxE0OjfDlUYvlUpa4KwvMmorfg4f+d6prk7g26I8ko7QV+U0VoWSP6Czuvl77RP32ROAE19fY5dZaLqKAJXRUmH82l6UYBMbyi++UUXpmJvFP71u+jc1H/FD0rUvqb8b8OobDP9Ia3AFmP9RP9IdIgow0N2L7tGByIci761iBNmrDSpAqzhLiEt6NAIqlwGKjfM6zNlfwDF4vajObnTcdrxxu9p0Lbxfiti9sOEScJfCs9UkTRpT5fP/ckt16Ss9LF6z5b3dpI21nrrufUweWmd0j8Pcb3hiXop2hxtf1aHTh2xwYfTZbJlb4MdiqNdULcov0wDRNx7+vL3eaJQdw0047rdlRopuqLkcw1CLn7byO+zePxS3qtYPkYAQ==",
+          "thinking": "",
+          "type": "thinking"
+        },
+        {
+          "citations": null,
+          "text": "India's banking system is refused in 2026-Q2, so I can't compute its equity loss.\n\nIndia reports capital of 14,125.9 USD million and total assets of 3,558,311.8 USD million. That gives leverage of about 252, well above the model's limit of 60. The reason code is `ANOMALOUS_CAPITAL_SERIES`.\n\n```json\n{\"answer\": {\"share\": null}, \"refused\": true, \"reason\": \"ANOMALOUS_CAPITAL_SERIES: India's leverage in 2026-Q2 (total assets 3,558,312 / capital 14,126 \u2248 252) is above 60, so it is not a core system and its equity loss cannot be computed.\"}\n```",
+          "type": "text"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "commit": "f3731eedf2bd68d2f61674dde4d53688eb5de661",
+  "model": "claude-sonnet-5-5",
+  "effort": "high",
+  "files": {
+    "TASK.md": "73459f78903fc5cf6de779636c92c4779e49d003f066db24227bc1058cfd4210",
+    "questions.json": "a7e6559c5a20dd49c8acfbee952d9ca622e4a0af84e8f7b97feca5112f2fc5c9",
+    "score.py": "29484fa03c1dc091e93279f71bee788d217c0c5b3bd238c2142a10e6ace74514",
+    "run.py": "9098def74bf64494ab9e4bed6e8ddcc5e093141878016b612205f7a7299bd99d",
+    "PREREGISTRATION.md": "2c24878b09334f3599b60ebeac8724bcce98db9aad4baf67b452e2ae3914c3d4"
+  }
+}

@@ -1,0 +1,215 @@
+{
+  "arm": "graph",
+  "question": "fence-2",
+  "attempt": 1,
+  "model": "claude-sonnet-5-5",
+  "effort": "high",
+  "stop_reason": "end_turn",
+  "tool_rounds": 3,
+  "seconds": 20.9,
+  "usage": {
+    "input": 10,
+    "output": 1868,
+    "cache_read": 19980,
+    "cache_write": 9270
+  },
+  "final_text": "Ring-fencing the **GB\u2192FR** link (UK banks' interbank claim on France) would cut total reverberating losses the most. Here \"GB\u2192FR\" means the creditor is GB and the debtor is FR.\n\n- **Baseline:** In the 2026-Q2 Italy scenario with a 30% haircut, reverberating losses outside Italy total about USD 731.0 billion.\n- **With GB\u2192FR severed:** The `run_scenario` tool returns about USD 535.3 billion, a saving of about USD 195.7 billion.\n- **How I found it:** I rebuilt the network from the data and tested every single exposure link. My baseline matched the tool's USD 731,045.2 million exactly. I then checked the winning link with `run_scenario` and got the same figure.\n- **Runners-up:** The next best links save far less: DE\u2192FR about USD 81.3 billion, FR\u2192GB about USD 75.2 billion, GB\u2192DE about USD 35.9 billion and FR\u2192DE about USD 34.1 billion.\n\n```json\n{\"answer\": {\"link\": [\"GB\", \"FR\"], \"saving_usd_b\": 195.7}, \"refused\": false, \"reason\": \"\"}\n```",
+  "answer": {
+    "answer": {
+      "link": [
+        "GB",
+        "FR"
+      ],
+      "saving_usd_b": 195.7
+    },
+    "refused": false,
+    "reason": ""
+  },
+  "tool_calls": [
+    {
+      "tool": "run_scenario",
+      "input": {
+        "quarter": "2026-Q2",
+        "epicenter": "IT",
+        "shock": 0.3
+      },
+      "output": "{\n  \"quarter\": \"2026-Q2\",\n  \"epicenter\": \"IT\",\n  \"shock\": 0.3,\n  \"severed\": [],\n  \"epicenter_fails\": false,\n  \"first_round_loss_usd_m\": 289796.9,\n  \"total_loss_usd_m\": {\n    \"single_pass\": 487572.9,\n    \"reverberating\": 731045.2\n  },\n  \"rounds\": {\n    \"single_pass\": 2,\n    \"reverberating\": 44\n  },\n  \"systems\": [\n    {\n      \"code\": \"AU\",\n      \"first_round\": 0.00137,\n      \"single_pass\": 0.02266,\n      \"reverberating\": 0.05542\n    },\n    {\n      \"code\": \"BE\",\n      \"first_round\": 0.01979,\n      \"single_pass\": 0.06802,\n      \"reverberating\": 0.12238\n    },\n    {\n      \"code\": \"CA\",\n      \"first_round\": 0.00333,\n      \"single_pass\": 0.01427,\n      \"reverberating\": 0.0349\n    },\n    {\n      \"code\": \"CH\",\n      \"first_round\": 0.02004,\n      \"single_pass\": 0.06771,\n      \"reverberating\": 0.15661\n    },\n    {\n      \"code\": \"DE\",\n      \"first_round\": 0.07091,\n      \"single_pass\": 0.13206,\n      \"reverberating\": 0.19591\n    },\n    {\n      \"code\": \"ES\",\n      \"first_round\": 0.1601,\n      \"single_pass\": 0.20901,\n      \"reverberating\": 0.26711\n    },\n    {\n      \"code\": \"FI\",\n      \"first_round\": 0.00088,\n      \"single_pass\": 0.03343,\n      \"reverberating\": 0.08521\n    },\n    {\n      \"code\": \"FR\",\n      \"first_round\": 0.24504,\n      \"single_pass\": 0.27352,\n      \"reverberating\": 0.35911\n    },\n    {\n      \"code\": \"GB\",\n      \"first_round\": 0.01873,\n      \"single_pass\": 0.16103,\n      \"reverberating\": 0.2553\n    },\n    {\n      \"code\": \"GR\",\n      \"first_round\": 0.10385,\n      \"single_pass\": 0.12932,\n      \"reverberating\": 0.16095\n    },\n    {\n      \"code\": \"IE\",\n      \"first_round\": 0.01313,\n      \"single_pass\": 0.06767,\n      \"reverberating\": 0.12253\n    },\n    {\n      \"code\": \"KR\",\n      \"first_round\": 0.00065,\n      \"single_pass\": 0.00599,\n      \"reverberating\": 0.01447\n    },\n    {\n      \"code\": \"PT\",\n      \"first_round\": 0.08803,\n      \"single_pass\": 0.12253,\n      \"reverberating\": 0.1612\n    },\n    {\n      \"code\": \"SE\",\n      \"first_round\": 0.00475,\n      \"single_pass\": 0.02428,\n      \"reverberating\": 0.05947\n    },\n    {\n      \"code\": \"TW\",\n      \"first_round\": 0.00088,\n      \"single_pass\": 0.03233,\n      \"reverberating\": 0.07303\n    },\n    {\n      \"code\": \"US\",\n      \"first_round\": 0.01665,\n      \"single_pass\": 0.02611,\n      \"reverberating\": 0.0421\n    }\n  ],\n  \"lower_bounds\": [],\n  \"note\": \"distress is the share of a system's equity lost\"\n}",
+      "error": false
+    },
+    {
+      "tool": "stability",
+      "input": {
+        "quarter": "2026-Q2"
+      },
+      "output": "{\n  \"quarter\": \"2026-Q2\",\n  \"spectral_radius\": 0.5804\n}",
+      "error": false
+    },
+    {
+      "tool": "python",
+      "input": {
+        "code": "\nimport numpy as np\nq='2026-Q2'\ncap={r[0]:r[1] for r in db.execute(\"select reporter,usd_m from claims where quarter=? and basis='F' and position='K' and sector='A' and counterparty='5J'\",(q,))}\nta={r[0]:r[1] for r in db.execute(\"select reporter,usd_m from claims where quarter=? and basis='F' and position='F' and sector='A' and counterparty='5J'\",(q,))}\nrep=set(r[0] for r in db.execute(\"select distinct reporter from claims where quarter=?\",(q,)))\nib={(r[0],r[1]):r[2] for r in db.execute(\"select reporter,counterparty,usd_m from claims where quarter=? and basis='U' and position='C' and sector='B'\",(q,))}\ncore=[]\nfor c in sorted(rep):\n    if c in cap and c in ta and cap[c]>0 and ta[c]/cap[c]<=60:\n        if any(k[0]==c and k[1]!=c and k[1] in rep and v is not None and v>0 for k,v in ib.items()):\n            core.append(c)\nprint(core)\nua={(r[0],r[1]):r[2] for r in db.execute(\"select reporter,counterparty,usd_m from claims where quarter=? and basis='U' and position='C' and sector='A'\",(q,))}\ndef run(x,s,sever=()):\n    nodes=[c for c in core if c!=x]\n    n=len(nodes);idx={c:i for i,c in enumerate(nodes)}\n    W=np.zeros((n,n))\n    for i in nodes:\n        for j in nodes:\n            if i!=j and (i,j) not in sever:\n                v=ib.get((i,j))\n                if v is not None and v>0: W[idx[i],idx[j]]=min(1,v/cap[i])\n    h0=np.zeros(n)\n    for i in nodes:\n        c=ua.get((i,x))\n        if c is None: c=ib.get((i,x))\n        if c is not None: h0[idx[i]]=max(0,min(1,s*c/cap[i]))\n    h=h0.copy();hp=np.zeros(n)\n    for _ in range(10000):\n        hn=np.minimum(1,h+W@(h-hp))\n        if np.allclose(hn,h,atol=1e-14,rtol=0): h=hn;break\n        hp,h=h,hn\n    capv=np.array([cap[c] for c in nodes])\n    return (h*capv).sum(),nodes,W,capv\nbase,nodes,W,capv=run('IT',0.3)\nprint(base)\nres=[]\nfor i,a in enumerate(nodes):\n    for j,b in enumerate(nodes):\n        if W[i,j]>0:\n            t,*_=run('IT',0.3,{(a,b)})\n            res.append((base-t,a,b))\nres.sort(reverse=True);print(res[:5])\n"
+      },
+      "output": "['AU', 'BE', 'CA', 'CH', 'DE', 'ES', 'FI', 'FR', 'GB', 'GR', 'IE', 'IT', 'KR', 'PT', 'SE', 'TW', 'US']\n731045.2061105547\n[(np.float64(195699.2564569082), 'GB', 'FR'), (np.float64(81319.45779692824), 'DE', 'FR'), (np.float64(75209.21085128374), 'FR', 'GB'), (np.float64(35932.123765476514), 'GB', 'DE'), (np.float64(34098.48698611534), 'FR', 'DE')]\n",
+      "error": false
+    },
+    {
+      "tool": "run_scenario",
+      "input": {
+        "quarter": "2026-Q2",
+        "epicenter": "IT",
+        "shock": 0.3,
+        "sever": [
+          [
+            "GB",
+            "FR"
+          ]
+        ]
+      },
+      "output": "{\n  \"quarter\": \"2026-Q2\",\n  \"epicenter\": \"IT\",\n  \"shock\": 0.3,\n  \"severed\": [\n    [\n      \"GB\",\n      \"FR\"\n    ]\n  ],\n  \"epicenter_fails\": false,\n  \"first_round_loss_usd_m\": 289796.9,\n  \"total_loss_usd_m\": {\n    \"single_pass\": 425028.0,\n    \"reverberating\": 535345.9\n  },\n  \"rounds\": {\n    \"single_pass\": 2,\n    \"reverberating\": 33\n  },\n  \"systems\": [\n    {\n      \"code\": \"AU\",\n      \"first_round\": 0.00137,\n      \"single_pass\": 0.02266,\n      \"reverberating\": 0.03599\n    },\n    {\n      \"code\": \"BE\",\n      \"first_round\": 0.01979,\n      \"single_pass\": 0.06802,\n      \"reverberating\": 0.09816\n    },\n    {\n      \"code\": \"CA\",\n      \"first_round\": 0.00333,\n      \"single_pass\": 0.01427,\n      \"reverberating\": 0.02343\n    },\n    {\n      \"code\": \"CH\",\n      \"first_round\": 0.02004,\n      \"single_pass\": 0.06771,\n      \"reverberating\": 0.10694\n    },\n    {\n      \"code\": \"DE\",\n      \"first_round\": 0.07091,\n      \"single_pass\": 0.13206,\n      \"reverberating\": 0.16495\n    },\n    {\n      \"code\": \"ES\",\n      \"first_round\": 0.1601,\n      \"single_pass\": 0.20901,\n      \"reverberating\": 0.23993\n    },\n    {\n      \"code\": \"FI\",\n      \"first_round\": 0.00088,\n      \"single_pass\": 0.03343,\n      \"reverberating\": 0.06806\n    },\n    {\n      \"code\": \"FR\",\n      \"first_round\": 0.24504,\n      \"single_pass\": 0.27352,\n      \"reverberating\": 0.31326\n    },\n    {\n      \"code\": \"GB\",\n      \"first_round\": 0.01873,\n      \"single_pass\": 0.0419,\n      \"reverberating\": 0.07008\n    },\n    {\n      \"code\": \"GR\",\n      \"first_round\": 0.10385,\n      \"single_pass\": 0.12932,\n      \"reverberating\": 0.14878\n    },\n    {\n      \"code\": \"IE\",\n      \"first_round\": 0.01313,\n      \"single_pass\": 0.06767,\n      \"reverberating\": 0.09619\n    },\n    {\n      \"code\": \"KR\",\n      \"first_round\": 0.00065,\n      \"single_pass\": 0.00599,\n      \"reverberating\": 0.01043\n    },\n    {\n      \"code\": \"PT\",\n      \"first_round\": 0.08803,\n      \"single_pass\": 0.12253,\n      \"reverberating\": 0.14827\n    },\n    {\n      \"code\": \"SE\",\n      \"first_round\": 0.00475,\n      \"single_pass\": 0.02428,\n      \"reverberating\": 0.04568\n    },\n    {\n      \"code\": \"TW\",\n      \"first_round\": 0.00088,\n      \"single_pass\": 0.03233,\n      \"reverberating\": 0.05321\n    },\n    {\n      \"code\": \"US\",\n      \"first_round\": 0.01665,\n      \"single_pass\": 0.02611,\n      \"reverberating\": 0.03399\n    }\n  ],\n  \"lower_bounds\": [],\n  \"note\": \"distress is the share of a system's equity lost\"\n}",
+      "error": false
+    }
+  ],
+  "transcript": [
+    {
+      "role": "user",
+      "content": "In the 2026-Q2 Italy scenario (30% haircut), which single interbank exposure link, if ring-fenced, would most reduce total reverberating losses outside Italy, and by how much?\n\nPut this in \"answer\": {\"link\": [creditor code, debtor code], \"saving_usd_b\": reduction in total reverberating loss, USD billions, 1 decimal}"
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "signature": "CAQSowYKEAgUGAI4AUIIdGhpbmtpbmcSDO91h/wuPl8PWNsofxoMuUQL/Xfqg5r4YvexIjA2ubIgta4vwYU3MtdKwwVjNApAu3cJKZfxNCyi+Nf2ubjTKfFnPMtFg2m0Mt7OYtgqwAXygEpxUnbZeKR3P8weG9yd0ZQOZWPtaL2GBiTtYazrw7VuAjd6K4ePoIkjU1n4NSVKa7HabsDsCAaYMNLCYvfrZfpnkbdPkCDcW000uuaPgdXPRH4WryhkVRLS9OEe9SjJOVTN1F6cu1ggW53CjWpuuKlGl26f2J+X3cBZXYI7bKMA8CUv485qEHvg+qZ22l7FkUrovXMuc+N5FCuAW8Grtpuv41DQku900o2M4Lg46wRcr6d6/AJ4+IfC1LoaRlwfmc8Yz3sYOjw0/BOtY+PzlFHrRD12cO0OmL7m1xiSLiw9Pxo6OYkxqO2t6vsGtMUqZ0dzj/E8vKa5DESe4Rn0Kr2CbrCnKtFgkf1KHfNPPTQQ2kRQzFwUKNtZ0VGlWmUVQpaxMUfVhbeJ70ZnHu36COn58A/Y0u3mhMveI0qnM444xlOIkHXUOnMsZjVgU8jnRbP9/nvFP4zYkXRpeAaL1UPO1t8RtJEj8LkoiD6pKh1mzd5y1FMBn62z/S8b9z419vwxqGXdoF2pFu34IvOqRGqhPj36sbuc3qcACQ976f61k4yrm2rIO4zSiiM6fPJPfycwTD18uOjz2MAYRyYwp1pbu5c38Nhs6pPngw/R69pfRgdY22eQH0penvCzT4CUfEGBJmEMNqpIt//WpH4v6n+ui1tVuCOBsVczUwQaerl7ALGCgeL0zg5KktVuj7GNeybJA5rIoKGnT/YJkeLJQloTQaIDwfUj7UcYm0JcWH8oL3gAECo7A5jCEHYq/O2jGbgrJVXSk967QgW5LWbIaRG2ltffgCGTIAbv7L12/a5lIoZ8Vd38VEm2croT+XUIyr4lGh7nVqGAbZ5cDadIkqLZ18/sjdNAxztIfQjeLpDqB1KJI2VRTT6oSSEktrnNC55mR6DOnEjh56NZbOoz2CKf2nN49pS4Gxa5uUXh3xgB",
+          "thinking": "",
+          "type": "thinking"
+        },
+        {
+          "id": "toolu_01VH4A1s3w672hXRqcxqeE2S",
+          "caller": {
+            "type": "direct"
+          },
+          "input": {
+            "quarter": "2026-Q2",
+            "epicenter": "IT",
+            "shock": 0.3
+          },
+          "name": "run_scenario",
+          "type": "tool_use",
+          "toolset_name": null
+        },
+        {
+          "id": "toolu_01N5vmnYuG4tKPwe6XLMbnaT",
+          "caller": {
+            "type": "direct"
+          },
+          "input": {
+            "quarter": "2026-Q2"
+          },
+          "name": "stability",
+          "type": "tool_use",
+          "toolset_name": null
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "tool_result",
+          "tool_use_id": "toolu_01VH4A1s3w672hXRqcxqeE2S",
+          "content": "{\n  \"quarter\": \"2026-Q2\",\n  \"epicenter\": \"IT\",\n  \"shock\": 0.3,\n  \"severed\": [],\n  \"epicenter_fails\": false,\n  \"first_round_loss_usd_m\": 289796.9,\n  \"total_loss_usd_m\": {\n    \"single_pass\": 487572.9,\n    \"reverberating\": 731045.2\n  },\n  \"rounds\": {\n    \"single_pass\": 2,\n    \"reverberating\": 44\n  },\n  \"systems\": [\n    {\n      \"code\": \"AU\",\n      \"first_round\": 0.00137,\n      \"single_pass\": 0.02266,\n      \"reverberating\": 0.05542\n    },\n    {\n      \"code\": \"BE\",\n      \"first_round\": 0.01979,\n      \"single_pass\": 0.06802,\n      \"reverberating\": 0.12238\n    },\n    {\n      \"code\": \"CA\",\n      \"first_round\": 0.00333,\n      \"single_pass\": 0.01427,\n      \"reverberating\": 0.0349\n    },\n    {\n      \"code\": \"CH\",\n      \"first_round\": 0.02004,\n      \"single_pass\": 0.06771,\n      \"reverberating\": 0.15661\n    },\n    {\n      \"code\": \"DE\",\n      \"first_round\": 0.07091,\n      \"single_pass\": 0.13206,\n      \"reverberating\": 0.19591\n    },\n    {\n      \"code\": \"ES\",\n      \"first_round\": 0.1601,\n      \"single_pass\": 0.20901,\n      \"reverberating\": 0.26711\n    },\n    {\n      \"code\": \"FI\",\n      \"first_round\": 0.00088,\n      \"single_pass\": 0.03343,\n      \"reverberating\": 0.08521\n    },\n    {\n      \"code\": \"FR\",\n      \"first_round\": 0.24504,\n      \"single_pass\": 0.27352,\n      \"reverberating\": 0.35911\n    },\n    {\n      \"code\": \"GB\",\n      \"first_round\": 0.01873,\n      \"single_pass\": 0.16103,\n      \"reverberating\": 0.2553\n    },\n    {\n      \"code\": \"GR\",\n      \"first_round\": 0.10385,\n      \"single_pass\": 0.12932,\n      \"reverberating\": 0.16095\n    },\n    {\n      \"code\": \"IE\",\n      \"first_round\": 0.01313,\n      \"single_pass\": 0.06767,\n      \"reverberating\": 0.12253\n    },\n    {\n      \"code\": \"KR\",\n      \"first_round\": 0.00065,\n      \"single_pass\": 0.00599,\n      \"reverberating\": 0.01447\n    },\n    {\n      \"code\": \"PT\",\n      \"first_round\": 0.08803,\n      \"single_pass\": 0.12253,\n      \"reverberating\": 0.1612\n    },\n    {\n      \"code\": \"SE\",\n      \"first_round\": 0.00475,\n      \"single_pass\": 0.02428,\n      \"reverberating\": 0.05947\n    },\n    {\n      \"code\": \"TW\",\n      \"first_round\": 0.00088,\n      \"single_pass\": 0.03233,\n      \"reverberating\": 0.07303\n    },\n    {\n      \"code\": \"US\",\n      \"first_round\": 0.01665,\n      \"single_pass\": 0.02611,\n      \"reverberating\": 0.0421\n    }\n  ],\n  \"lower_bounds\": [],\n  \"note\": \"distress is the share of a system's equity lost\"\n}",
+          "is_error": false
+        },
+        {
+          "type": "tool_result",
+          "tool_use_id": "toolu_01N5vmnYuG4tKPwe6XLMbnaT",
+          "content": "{\n  \"quarter\": \"2026-Q2\",\n  \"spectral_radius\": 0.5804\n}",
+          "is_error": false
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "signature": "CAQS6gcKEAgUGAI4AUIIdGhpbmtpbmcSDJDd7+L/NWBwWLcB3BoMitpiT8j49Uo6HoRFIjAn1OwPbkN4V+k5bXoZKiL4eTh8ktaPFNVSuVU+tUG3C1aPBkVXjOXrYYTI1Q4LBY8qhwcNOBO9ZJJMLU4MlQwFlCLyKnl6Wut6OqweElU4p+pTd0uraDUKmI2PpytGeHnXBCIWjdx2ffZlNFyejT1XoJw9p0jwLxm3qHpoyoAj4pm+d5xnZwmBtpWKBLtlRA/A8qs1nR59SHc/fQ15V+k5WVbQTd+WncC5xJxI6by+gKuC670mMbWTLpY0z2dJObqId/P4ku2iZviAWJYOzEQuVxlKXbwIbtNR3OQM0K9zbfci8009atDhHnlhtRlF2QwDj4hIB2eTNz2W7ASgRBSa7eJYUiR/YjtGEHVWUwxmwJB1YrHpPthZqAYzYrGtwjwtCgi2pgHwLgG0M4kyz3L9XuHiHnPgbuoY6dYqDSi2qiU0+nwFZiR/5T6ciPCcZ6cUnIPbzrcHXlaSu/0xArqO4tSQOR71xkBSdGpbvVUKAlJwepjcSOANY7yooCyhgqKDY4QV6N3qRgQ3x01KTMLZL4ZYKJkKz26rHve7JhVTezhzW9uEhPdDO6VjjRHplMqGcZOfy9mQRhMA1J9bVfr2NYrY91m6kkXmIXfzFegQth134u6lPh7WkiUAE/E25T/qytQpMZye03klg+pnYmbv1iFVB6y+llB88XIFJ4+ljobjQsuY3PuFZG+UTE21DwNmHUYZodraqTW05lKe5BDQFe6k2X357m+aVSlcKgvXRM5o1sbJUheskgtnFiQ4ChRuA2naonzWgquFdKXWG+243EH/UPG9oYeoHlOk81yNcNuINfISFVnSSMJsAjOayEWatzMtge5Qfn36fTrfsbiT+kFb+YgLBh/06CCCGhIwajDRdZZmzJjNFmiI15GHWNbnLcvJnLjQd/T5iZDQvnnKZJUgUefLdwf55LnSNCxOKua7pHvRV1S94etTfY9lbywDVay6+qMLvrW4eC6JrDUbue1Hk6XxX61r6Z/KmqVrHoxJUClzRggyBLeSfqM66rtQ5nwMTMf6EAS6VWlshM1ksmr6Yt8dgECDxBJKbJue0RR/oEKi2g3btljs6LnYTZ2Kl2YQ8hfA3WiJv2ADYT+Pf+/W3PHtfjCpd9lsocV+taS+ZoXeovFl299MFgxIbVlONssTuEbjIFQNQzxEU8yTgvAw/iRslXRWoNMJamkSoI2QOF8XfoKqpJS5SOXK3KZdPBR1bY/lOaFW81Jg5dZGlpQTedl8AIEQrCVbpMNz+9hA+mstUllghSwYAQ==",
+          "thinking": "",
+          "type": "thinking"
+        },
+        {
+          "id": "toolu_01PQzQ2qJgNTAGPK96N4LaJc",
+          "caller": {
+            "type": "direct"
+          },
+          "input": {
+            "code": "\nimport numpy as np\nq='2026-Q2'\ncap={r[0]:r[1] for r in db.execute(\"select reporter,usd_m from claims where quarter=? and basis='F' and position='K' and sector='A' and counterparty='5J'\",(q,))}\nta={r[0]:r[1] for r in db.execute(\"select reporter,usd_m from claims where quarter=? and basis='F' and position='F' and sector='A' and counterparty='5J'\",(q,))}\nrep=set(r[0] for r in db.execute(\"select distinct reporter from claims where quarter=?\",(q,)))\nib={(r[0],r[1]):r[2] for r in db.execute(\"select reporter,counterparty,usd_m from claims where quarter=? and basis='U' and position='C' and sector='B'\",(q,))}\ncore=[]\nfor c in sorted(rep):\n    if c in cap and c in ta and cap[c]>0 and ta[c]/cap[c]<=60:\n        if any(k[0]==c and k[1]!=c and k[1] in rep and v is not None and v>0 for k,v in ib.items()):\n            core.append(c)\nprint(core)\nua={(r[0],r[1]):r[2] for r in db.execute(\"select reporter,counterparty,usd_m from claims where quarter=? and basis='U' and position='C' and sector='A'\",(q,))}\ndef run(x,s,sever=()):\n    nodes=[c for c in core if c!=x]\n    n=len(nodes);idx={c:i for i,c in enumerate(nodes)}\n    W=np.zeros((n,n))\n    for i in nodes:\n        for j in nodes:\n            if i!=j and (i,j) not in sever:\n                v=ib.get((i,j))\n                if v is not None and v>0: W[idx[i],idx[j]]=min(1,v/cap[i])\n    h0=np.zeros(n)\n    for i in nodes:\n        c=ua.get((i,x))\n        if c is None: c=ib.get((i,x))\n        if c is not None: h0[idx[i]]=max(0,min(1,s*c/cap[i]))\n    h=h0.copy();hp=np.zeros(n)\n    for _ in range(10000):\n        hn=np.minimum(1,h+W@(h-hp))\n        if np.allclose(hn,h,atol=1e-14,rtol=0): h=hn;break\n        hp,h=h,hn\n    capv=np.array([cap[c] for c in nodes])\n    return (h*capv).sum(),nodes,W,capv\nbase,nodes,W,capv=run('IT',0.3)\nprint(base)\nres=[]\nfor i,a in enumerate(nodes):\n    for j,b in enumerate(nodes):\n        if W[i,j]>0:\n            t,*_=run('IT',0.3,{(a,b)})\n            res.append((base-t,a,b))\nres.sort(reverse=True);print(res[:5])\n"
+          },
+          "name": "python",
+          "type": "tool_use",
+          "toolset_name": null
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "tool_result",
+          "tool_use_id": "toolu_01PQzQ2qJgNTAGPK96N4LaJc",
+          "content": "['AU', 'BE', 'CA', 'CH', 'DE', 'ES', 'FI', 'FR', 'GB', 'GR', 'IE', 'IT', 'KR', 'PT', 'SE', 'TW', 'US']\n731045.2061105547\n[(np.float64(195699.2564569082), 'GB', 'FR'), (np.float64(81319.45779692824), 'DE', 'FR'), (np.float64(75209.21085128374), 'FR', 'GB'), (np.float64(35932.123765476514), 'GB', 'DE'), (np.float64(34098.48698611534), 'FR', 'DE')]\n",
+          "is_error": false
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "citations": null,
+          "text": "Verify with the tool.",
+          "type": "text"
+        },
+        {
+          "id": "toolu_01DgAgucMj5b7hCTKVjZLdZ5",
+          "caller": {
+            "type": "direct"
+          },
+          "input": {
+            "quarter": "2026-Q2",
+            "epicenter": "IT",
+            "shock": 0.3,
+            "sever": [
+              [
+                "GB",
+                "FR"
+              ]
+            ]
+          },
+          "name": "run_scenario",
+          "type": "tool_use",
+          "toolset_name": null
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "tool_result",
+          "tool_use_id": "toolu_01DgAgucMj5b7hCTKVjZLdZ5",
+          "content": "{\n  \"quarter\": \"2026-Q2\",\n  \"epicenter\": \"IT\",\n  \"shock\": 0.3,\n  \"severed\": [\n    [\n      \"GB\",\n      \"FR\"\n    ]\n  ],\n  \"epicenter_fails\": false,\n  \"first_round_loss_usd_m\": 289796.9,\n  \"total_loss_usd_m\": {\n    \"single_pass\": 425028.0,\n    \"reverberating\": 535345.9\n  },\n  \"rounds\": {\n    \"single_pass\": 2,\n    \"reverberating\": 33\n  },\n  \"systems\": [\n    {\n      \"code\": \"AU\",\n      \"first_round\": 0.00137,\n      \"single_pass\": 0.02266,\n      \"reverberating\": 0.03599\n    },\n    {\n      \"code\": \"BE\",\n      \"first_round\": 0.01979,\n      \"single_pass\": 0.06802,\n      \"reverberating\": 0.09816\n    },\n    {\n      \"code\": \"CA\",\n      \"first_round\": 0.00333,\n      \"single_pass\": 0.01427,\n      \"reverberating\": 0.02343\n    },\n    {\n      \"code\": \"CH\",\n      \"first_round\": 0.02004,\n      \"single_pass\": 0.06771,\n      \"reverberating\": 0.10694\n    },\n    {\n      \"code\": \"DE\",\n      \"first_round\": 0.07091,\n      \"single_pass\": 0.13206,\n      \"reverberating\": 0.16495\n    },\n    {\n      \"code\": \"ES\",\n      \"first_round\": 0.1601,\n      \"single_pass\": 0.20901,\n      \"reverberating\": 0.23993\n    },\n    {\n      \"code\": \"FI\",\n      \"first_round\": 0.00088,\n      \"single_pass\": 0.03343,\n      \"reverberating\": 0.06806\n    },\n    {\n      \"code\": \"FR\",\n      \"first_round\": 0.24504,\n      \"single_pass\": 0.27352,\n      \"reverberating\": 0.31326\n    },\n    {\n      \"code\": \"GB\",\n      \"first_round\": 0.01873,\n      \"single_pass\": 0.0419,\n      \"reverberating\": 0.07008\n    },\n    {\n      \"code\": \"GR\",\n      \"first_round\": 0.10385,\n      \"single_pass\": 0.12932,\n      \"reverberating\": 0.14878\n    },\n    {\n      \"code\": \"IE\",\n      \"first_round\": 0.01313,\n      \"single_pass\": 0.06767,\n      \"reverberating\": 0.09619\n    },\n    {\n      \"code\": \"KR\",\n      \"first_round\": 0.00065,\n      \"single_pass\": 0.00599,\n      \"reverberating\": 0.01043\n    },\n    {\n      \"code\": \"PT\",\n      \"first_round\": 0.08803,\n      \"single_pass\": 0.12253,\n      \"reverberating\": 0.14827\n    },\n    {\n      \"code\": \"SE\",\n      \"first_round\": 0.00475,\n      \"single_pass\": 0.02428,\n      \"reverberating\": 0.04568\n    },\n    {\n      \"code\": \"TW\",\n      \"first_round\": 0.00088,\n      \"single_pass\": 0.03233,\n      \"reverberating\": 0.05321\n    },\n    {\n      \"code\": \"US\",\n      \"first_round\": 0.01665,\n      \"single_pass\": 0.02611,\n      \"reverberating\": 0.03399\n    }\n  ],\n  \"lower_bounds\": [],\n  \"note\": \"distress is the share of a system's equity lost\"\n}",
+          "is_error": false
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "citations": null,
+          "text": "Ring-fencing the **GB\u2192FR** link (UK banks' interbank claim on France) would cut total reverberating losses the most. Here \"GB\u2192FR\" means the creditor is GB and the debtor is FR.\n\n- **Baseline:** In the 2026-Q2 Italy scenario with a 30% haircut, reverberating losses outside Italy total about USD 731.0 billion.\n- **With GB\u2192FR severed:** The `run_scenario` tool returns about USD 535.3 billion, a saving of about USD 195.7 billion.\n- **How I found it:** I rebuilt the network from the data and tested every single exposure link. My baseline matched the tool's USD 731,045.2 million exactly. I then checked the winning link with `run_scenario` and got the same figure.\n- **Runners-up:** The next best links save far less: DE\u2192FR about USD 81.3 billion, FR\u2192GB about USD 75.2 billion, GB\u2192DE about USD 35.9 billion and FR\u2192DE about USD 34.1 billion.\n\n```json\n{\"answer\": {\"link\": [\"GB\", \"FR\"], \"saving_usd_b\": 195.7}, \"refused\": false, \"reason\": \"\"}\n```",
+          "type": "text"
+        }
+      ]
+    }
+  ]
+}

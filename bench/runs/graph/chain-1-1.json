@@ -1,0 +1,124 @@
+{
+  "arm": "graph",
+  "question": "chain-1",
+  "attempt": 1,
+  "model": "claude-sonnet-5-5",
+  "effort": "high",
+  "stop_reason": "end_turn",
+  "tool_rounds": 1,
+  "seconds": 7.2,
+  "usage": {
+    "input": 6,
+    "output": 591,
+    "cache_read": 5325,
+    "cache_write": 9284
+  },
+  "final_text": "The UK takes its largest secondhand hit through France: the route is GB \u2192 FR \u2192 IT, and it carries about 11.91 percentage points of UK bank equity.\n\nI used the chain explainer for 2026-Q2 with a 30% haircut on Italy and the UK as the target. \"Secondhand\" here means a route with at least one interbank link. The UK's own direct claim on Italy is excluded, and it carries only about 1.87 points.\n\nThe UK banking system is a core system in this quarter, so its loss can be computed. Its equity is $525,004m, and its leverage is 18.0.\n\nThe next-largest secondhand routes are far smaller. GB \u2192 DE \u2192 IT carries about 1.04 points and GB \u2192 ES \u2192 IT about 0.89 points.\n\n```json\n{\"answer\": {\"route\": [\"GB\", \"FR\", \"IT\"], \"points\": 11.91}, \"refused\": false, \"reason\": \"\"}\n```",
+  "answer": {
+    "answer": {
+      "route": [
+        "GB",
+        "FR",
+        "IT"
+      ],
+      "points": 11.91
+    },
+    "refused": false,
+    "reason": ""
+  },
+  "tool_calls": [
+    {
+      "tool": "explain_chains",
+      "input": {
+        "quarter": "2026-Q2",
+        "epicenter": "IT",
+        "shock": 0.3,
+        "target": "GB",
+        "limit": 50
+      },
+      "output": "{\n  \"chains\": [\n    {\n      \"chain\": [\n        \"GB\",\n        \"FR\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 1,\n      \"distress\": 0.11913225099935806\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 0,\n      \"distress\": 0.01873014300843422\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"DE\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 1,\n      \"distress\": 0.010423361197826723\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"ES\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 1,\n      \"distress\": 0.008861682503919898\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"DE\",\n        \"FR\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 2,\n      \"distress\": 0.007258215209704285\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"FR\",\n        \"ES\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 2,\n      \"distress\": 0.005725950006817493\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"FR\",\n        \"DE\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 2,\n      \"distress\": 0.003509069923799449\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"US\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 1,\n      \"distress\": 0.0020145362971679395\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"ES\",\n        \"FR\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 2,\n      \"distress\": 0.0019932593447652114\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"FR\",\n        \"US\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 2,\n      \"distress\": 0.00111378654629853\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"DE\",\n        \"ES\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 2,\n      \"distress\": 0.00098511589428091\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"FR\",\n        \"PT\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 2,\n      \"distress\": 0.0008292042678652445\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"US\",\n        \"FR\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 2,\n      \"distress\": 0.0007310562626433087\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"GR\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 1,\n      \"distress\": 0.0006766787218058294\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"CH\",\n        \"FR\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 2,\n      \"distress\": 0.0005947352446392998\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"AU\",\n        \"FR\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 2,\n      \"distress\": 0.0005472262802328984\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"CH\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 1,\n      \"distress\": 0.0004775893559003538\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"FR\",\n        \"BE\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 2,\n      \"distress\": 0.0004353755107768581\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"TW\",\n        \"FR\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 2,\n      \"distress\": 0.0003604079361976531\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"DE\",\n        \"FR\",\n        \"ES\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 3,\n      \"distress\": 0.00034885748469331814\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"FR\",\n        \"DE\",\n        \"ES\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 3,\n      \"distress\": 0.00033164355436504417\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"ES\",\n        \"DE\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 2,\n      \"distress\": 0.0003280738542816193\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"BE\",\n        \"FR\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 2,\n      \"distress\": 0.00032076979936603055\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"CA\",\n        \"FR\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 2,\n      \"distress\": 0.0003133001540997935\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"IE\",\n        \"FR\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 2,\n      \"distress\": 0.0002838949729961629\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"FR\",\n        \"CH\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 2,\n      \"distress\": 0.00026130950428479105\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"ES\",\n        \"DE\",\n        \"FR\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 3,\n      \"distress\": 0.00022845132139809608\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"DE\",\n        \"ES\",\n        \"FR\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 3,\n      \"distress\": 0.00022158224028942384\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"FR\",\n        \"ES\",\n        \"DE\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 3,\n      \"distress\": 0.0002119839530844762\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"CH\",\n        \"DE\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 2,\n      \"distress\": 0.0001983076033299351\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"CA\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 1,\n      \"distress\": 0.00019390509915458092\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"FI\",\n        \"FR\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 2,\n      \"distress\": 0.0001938830385035394\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"BE\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 1,\n      \"distress\": 0.0001907327548289859\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"ES\",\n        \"PT\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 2,\n      \"distress\": 0.00016312608392697391\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"CH\",\n        \"US\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 2,\n      \"distress\": 0.00016207633357930262\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"PT\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 1,\n      \"distress\": 0.0001425271422786757\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"US\",\n        \"DE\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 2,\n      \"distress\": 0.00013977713652256428\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"CH\",\n        \"DE\",\n        \"FR\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 3,\n      \"distress\": 0.00013808974239417571\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"US\",\n        \"ES\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 2,\n      \"distress\": 0.0001331935292974976\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"FR\",\n        \"BE\",\n        \"ES\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 3,\n      \"distress\": 0.00013013793670639943\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"DE\",\n        \"US\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 2,\n      \"distress\": 0.00012865140812631196\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"FR\",\n        \"BE\",\n        \"DE\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 3,\n      \"distress\": 0.00012694356371596648\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"DE\",\n        \"CH\",\n        \"FR\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 3,\n      \"distress\": 0.00011601991188392426\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"FR\",\n        \"CH\",\n        \"DE\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 3,\n      \"distress\": 0.00010850254697230352\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"CA\",\n        \"US\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 2,\n      \"distress\": 0.00010627695452405319\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"FR\",\n        \"ES\",\n        \"PT\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 3,\n      \"distress\": 0.00010540343788672148\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"FR\",\n        \"PT\",\n        \"DE\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 3,\n      \"distress\": 0.00010373668669056195\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"DE\",\n        \"FI\",\n        \"FR\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 3,\n      \"distress\": 0.0001032191765831922\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"CA\",\n        \"ES\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 2,\n      \"distress\": 0.0001014467438193544\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"GR\",\n        \"FR\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 2,\n      \"distress\": 0.00009948730938116747\n    }\n  ]\n}",
+      "error": false
+    },
+    {
+      "tool": "standing",
+      "input": {
+        "quarter": "2026-Q2",
+        "code": "GB"
+      },
+      "output": "{\n  \"code\": \"GB\",\n  \"name\": \"United Kingdom\",\n  \"tier\": \"core\",\n  \"refusal\": null,\n  \"equity_usd_m\": 525004.0,\n  \"assets_usd_m\": 9461958.0,\n  \"leverage\": 18.022639827506076\n}",
+      "error": false
+    }
+  ],
+  "transcript": [
+    {
+      "role": "user",
+      "content": "In 2026-Q2, apply a 30% haircut to every core banking system's claims on Italy (country of ultimate risk). Through which route of interbank exposure does the UK banking system take its largest secondhand hit, and how many percentage points of UK bank equity does that route carry?\n\nPut this in \"answer\": {\"route\": [two-letter codes from the UK to Italy, e.g. [\"GB\", ..., \"IT\"]], \"points\": percentage points of UK bank equity, 2 decimals}"
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "signature": "CAQS0QYKEAgUGAI4AUIIdGhpbmtpbmcSDK/LvE/YIyGgXd4z+RoMj+IQ+wOuFeCtJlQGIjAaR6yre+39iGOLCcLtqT1vZXLc8RMeMa0VkI+6N4T1Cykrxw7KTGmyQSOimkUsKSgq7gU6wr6vCk5HOvEWxEGQglq3i2O7fOiXXE19PdKKAywSvs8sZ9DW8UI1c0bKyzU9GjtTYHMUMmTzEcgNoah1TVjCN7R16x/foJtgUVeoEJCW/Tm7rrBhHnf6K3naIQU5UQ7HR5DTHbs3yffT2IM7HE+rhp/b2ILzh3uPalDkZfWteFVVbmznFX9cOl6TMQF3thJX4RlJrqJiZ4jqDmZlTClI3wtb6NK62ZnNvIQFxC8iBGG/1xV6FLXue2AL0mTuOtQnB9DGkReogHb7mry2XJqZj9TK7Wh/ud9Xq64A71gsTh6g5A+6ejrcCmwNd3lrUFmCed+SFvLn6YvTBrax99WSucdwZI6y7QPxxv7nRUeKd6std/9tFWM3l9YxpeEUS+W7BFAGao33z+do2o1IFzKygM6EzRZZ41So7sRG8wFhVuYkf0GRGDQkK4kgCiE+JAcr3mbumZczNbBrmxwV1oloWehlIaKNYnS7sSM3bvF25nnxIsmVr/fwheF3MSvlkU36tsU3h549OCDkIPC/Hw3AsXCYETcRkmAl0RReYtNJKFm5hOP7q/wew1O7q6x1bzRFz3L3bq0+GEZy0RZ7AvYF+4THBAZ8TRauffr9mplpjDpoCxGi+NyIKOkcJw/0v38/jykkk8SOTdXkVrX7IUTJO/C9llLAxTlykUJ6zYA9VI7SWugg6y7v8sJiHiMcHp8lGMJmv1+AQ0ya05lCIAazXRUWUl84j0jSDj4VMMW+myefK8BWA4+GblfT+TfY8w1HpIF/xwOoQlSoYAIr4fofX6PKtcL824KOGkouP9TxjrHpQjgjkS03ng6JVzH/wxAeoSJKEffWqNDmVNZSnR6Xfku/j0glVfLqk9P4qRwuHhGF/uvAZZ74rOyVmwF8z5H9XvgNw/1vbXoD7qXAQslRwxtLtpj9KAWbbYM/qBRtZoUhkfwMn2IB5uSYc2rdaT818kMXefq/607d8K8wAXQh7A0t/OvWcGW3DV8d4aMYAQ==",
+          "thinking": "",
+          "type": "thinking"
+        },
+        {
+          "id": "toolu_018CfRM5pEpmxDX6bgjwEtFr",
+          "caller": {
+            "type": "direct"
+          },
+          "input": {
+            "quarter": "2026-Q2",
+            "epicenter": "IT",
+            "shock": 0.3,
+            "target": "GB",
+            "limit": 50
+          },
+          "name": "explain_chains",
+          "type": "tool_use",
+          "toolset_name": null
+        },
+        {
+          "id": "toolu_01NPxXN3CHk1ffJudatbQbQW",
+          "caller": {
+            "type": "direct"
+          },
+          "input": {
+            "quarter": "2026-Q2",
+            "code": "GB"
+          },
+          "name": "standing",
+          "type": "tool_use",
+          "toolset_name": null
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "tool_result",
+          "tool_use_id": "toolu_018CfRM5pEpmxDX6bgjwEtFr",
+          "content": "{\n  \"chains\": [\n    {\n      \"chain\": [\n        \"GB\",\n        \"FR\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 1,\n      \"distress\": 0.11913225099935806\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 0,\n      \"distress\": 0.01873014300843422\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"DE\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 1,\n      \"distress\": 0.010423361197826723\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"ES\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 1,\n      \"distress\": 0.008861682503919898\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"DE\",\n        \"FR\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 2,\n      \"distress\": 0.007258215209704285\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"FR\",\n        \"ES\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 2,\n      \"distress\": 0.005725950006817493\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"FR\",\n        \"DE\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 2,\n      \"distress\": 0.003509069923799449\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"US\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 1,\n      \"distress\": 0.0020145362971679395\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"ES\",\n        \"FR\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 2,\n      \"distress\": 0.0019932593447652114\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"FR\",\n        \"US\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 2,\n      \"distress\": 0.00111378654629853\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"DE\",\n        \"ES\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 2,\n      \"distress\": 0.00098511589428091\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"FR\",\n        \"PT\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 2,\n      \"distress\": 0.0008292042678652445\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"US\",\n        \"FR\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 2,\n      \"distress\": 0.0007310562626433087\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"GR\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 1,\n      \"distress\": 0.0006766787218058294\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"CH\",\n        \"FR\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 2,\n      \"distress\": 0.0005947352446392998\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"AU\",\n        \"FR\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 2,\n      \"distress\": 0.0005472262802328984\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"CH\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 1,\n      \"distress\": 0.0004775893559003538\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"FR\",\n        \"BE\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 2,\n      \"distress\": 0.0004353755107768581\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"TW\",\n        \"FR\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 2,\n      \"distress\": 0.0003604079361976531\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"DE\",\n        \"FR\",\n        \"ES\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 3,\n      \"distress\": 0.00034885748469331814\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"FR\",\n        \"DE\",\n        \"ES\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 3,\n      \"distress\": 0.00033164355436504417\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"ES\",\n        \"DE\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 2,\n      \"distress\": 0.0003280738542816193\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"BE\",\n        \"FR\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 2,\n      \"distress\": 0.00032076979936603055\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"CA\",\n        \"FR\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 2,\n      \"distress\": 0.0003133001540997935\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"IE\",\n        \"FR\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 2,\n      \"distress\": 0.0002838949729961629\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"FR\",\n        \"CH\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 2,\n      \"distress\": 0.00026130950428479105\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"ES\",\n        \"DE\",\n        \"FR\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 3,\n      \"distress\": 0.00022845132139809608\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"DE\",\n        \"ES\",\n        \"FR\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 3,\n      \"distress\": 0.00022158224028942384\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"FR\",\n        \"ES\",\n        \"DE\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 3,\n      \"distress\": 0.0002119839530844762\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"CH\",\n        \"DE\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 2,\n      \"distress\": 0.0001983076033299351\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"CA\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 1,\n      \"distress\": 0.00019390509915458092\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"FI\",\n        \"FR\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 2,\n      \"distress\": 0.0001938830385035394\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"BE\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 1,\n      \"distress\": 0.0001907327548289859\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"ES\",\n        \"PT\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 2,\n      \"distress\": 0.00016312608392697391\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"CH\",\n        \"US\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 2,\n      \"distress\": 0.00016207633357930262\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"PT\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 1,\n      \"distress\": 0.0001425271422786757\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"US\",\n        \"DE\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 2,\n      \"distress\": 0.00013977713652256428\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"CH\",\n        \"DE\",\n        \"FR\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 3,\n      \"distress\": 0.00013808974239417571\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"US\",\n        \"ES\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 2,\n      \"distress\": 0.0001331935292974976\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"FR\",\n        \"BE\",\n        \"ES\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 3,\n      \"distress\": 0.00013013793670639943\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"DE\",\n        \"US\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 2,\n      \"distress\": 0.00012865140812631196\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"FR\",\n        \"BE\",\n        \"DE\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 3,\n      \"distress\": 0.00012694356371596648\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"DE\",\n        \"CH\",\n        \"FR\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 3,\n      \"distress\": 0.00011601991188392426\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"FR\",\n        \"CH\",\n        \"DE\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 3,\n      \"distress\": 0.00010850254697230352\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"CA\",\n        \"US\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 2,\n      \"distress\": 0.00010627695452405319\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"FR\",\n        \"ES\",\n        \"PT\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 3,\n      \"distress\": 0.00010540343788672148\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"FR\",\n        \"PT\",\n        \"DE\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 3,\n      \"distress\": 0.00010373668669056195\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"DE\",\n        \"FI\",\n        \"FR\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 3,\n      \"distress\": 0.0001032191765831922\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"CA\",\n        \"ES\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 2,\n      \"distress\": 0.0001014467438193544\n    },\n    {\n      \"chain\": [\n        \"GB\",\n        \"GR\",\n        \"FR\",\n        \"IT\"\n      ],\n      \"interbank_hops\": 2,\n      \"distress\": 0.00009948730938116747\n    }\n  ]\n}",
+          "is_error": false
+        },
+        {
+          "type": "tool_result",
+          "tool_use_id": "toolu_01NPxXN3CHk1ffJudatbQbQW",
+          "content": "{\n  \"code\": \"GB\",\n  \"name\": \"United Kingdom\",\n  \"tier\": \"core\",\n  \"refusal\": null,\n  \"equity_usd_m\": 525004.0,\n  \"assets_usd_m\": 9461958.0,\n  \"leverage\": 18.022639827506076\n}",
+          "is_error": false
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "citations": null,
+          "text": "The UK takes its largest secondhand hit through France: the route is GB \u2192 FR \u2192 IT, and it carries about 11.91 percentage points of UK bank equity.\n\nI used the chain explainer for 2026-Q2 with a 30% haircut on Italy and the UK as the target. \"Secondhand\" here means a route with at least one interbank link. The UK's own direct claim on Italy is excluded, and it carries only about 1.87 points.\n\nThe UK banking system is a core system in this quarter, so its loss can be computed. Its equity is $525,004m, and its leverage is 18.0.\n\nThe next-largest secondhand routes are far smaller. GB \u2192 DE \u2192 IT carries about 1.04 points and GB \u2192 ES \u2192 IT about 0.89 points.\n\n```json\n{\"answer\": {\"route\": [\"GB\", \"FR\", \"IT\"], \"points\": 11.91}, \"refused\": false, \"reason\": \"\"}\n```",
+          "type": "text"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,236 @@
+{
+  "arm": "control",
+  "question": "fence-2",
+  "attempt": 1,
+  "model": "claude-sonnet-5-5",
+  "effort": "high",
+  "stop_reason": "end_turn",
+  "tool_rounds": 4,
+  "seconds": 19.5,
+  "usage": {
+    "input": 12,
+    "output": 2437,
+    "cache_read": 13488,
+    "cache_write": 5670
+  },
+  "final_text": "Ring-fencing GB's claim on FR would cut total reverberating losses the most, by about USD 195.7 billion.\n\n- **Network:** Italy is the epicenter and is excluded. That leaves 16 core banking systems that can carry contagion: AU, BE, CA, CH, DE, ES, FI, FR, GB, GR, IE, KR, PT, SE, TW and US.\n- **Baseline:** With a 30% haircut on claims on Italy, total reverberating loss outside Italy is about USD 731.0 billion.\n- **Method:** I removed each interbank exposure link in turn and recomputed the reverberating loss. First-round losses stay the same. Only the spread between systems changes.\n- **Result:** GB's interbank claim on FR has a weight of about 0.486, meaning it equals roughly 49% of GB's capital. The next-best links save much less:\n\n| Link (creditor \u2192 debtor) | Saving (USD bn) |\n|---|---|\n| GB \u2192 FR | 195.7 |\n| DE \u2192 FR | 81.3 |\n| FR \u2192 GB | 75.2 |\n\n```json\n{\"answer\": {\"link\": [\"GB\", \"FR\"], \"saving_usd_b\": 195.7}, \"refused\": false, \"reason\": \"\"}\n```",
+  "answer": {
+    "answer": {
+      "link": [
+        "GB",
+        "FR"
+      ],
+      "saving_usd_b": 195.7
+    },
+    "refused": false,
+    "reason": ""
+  },
+  "tool_calls": [
+    {
+      "tool": "sql",
+      "input": {
+        "query": "select * from names where name like '%Ital%' or code='IT'"
+      },
+      "output": "{\"rows\": [{\"code\": \"IT\", \"name\": \"Italy\"}], \"truncated\": false}",
+      "error": false
+    },
+    {
+      "tool": "sql",
+      "input": {
+        "query": "select count(*), count(distinct reporter) from claims where quarter='2026-Q2'"
+      },
+      "output": "{\"rows\": [{\"count(*)\": 14360, \"count(distinct reporter)\": 29}], \"truncated\": false}",
+      "error": false
+    },
+    {
+      "tool": "python",
+      "input": {
+        "code": "\nimport numpy as np\nq='2026-Q2'\nrows=db.execute(\"select reporter,basis,position,sector,counterparty,usd_m from claims where quarter=?\",(q,)).fetchall()\nd={(r[0],r[1],r[2],r[3],r[4]):r[5] for r in rows}\nreps=sorted({r[0] for r in rows})\nprint(reps)\ncap={};ta={}\nfor r in reps:\n    cap[r]=d.get((r,'F','K','A','5J'));ta[r]=d.get((r,'F','F','A','5J'))\ncore=[]\nfor r in reps:\n    c,t=cap.get(r),ta.get(r)\n    why=None\n    if c is None or t is None or c<=0: why='UNREP'\n    elif t/c>60: why='ANOM'\n    else:\n        if not any(d.get((r,'U','C','B',j),0)>0 for j in reps if j!=r): why='MISSING'\n    print(r,c,t,why)\n    if not why: core.append(r)\nprint(core)\n"
+      },
+      "output": "['AT', 'AU', 'BE', 'BR', 'CA', 'CH', 'CL', 'DE', 'DK', 'ES', 'FI', 'FR', 'GB', 'GR', 'IE', 'IN', 'IT', 'JP', 'KR', 'MX', 'MY', 'NL', 'PA', 'PT', 'SE', 'SG', 'TR', 'TW', 'US']\nAT None 1299154.625 UNREP\nAU 230264.779 4125672.395 None\nBE 62672.0 1061667.0 None\nBR 194515.037 2611153.552 MISSING\nCA 394340.24 7269019.448 None\nCH 216841.13 3730632.887 None\nCL None None UNREP\nDE 545355.0 9579057.0 None\nDK 69916.562 1197298.249 MISSING\nES 340986.062 5096352.43 None\nFI 63629.0 950530.0 None\nFR 549444.0 10530552.0 None\nGB 525004.0 9461958.0 None\nGR 48072.134 444799.271 None\nIE 35878.739 398322.835 None\nIN 14125.889 3558311.78 ANOM\nIT 315198.466 3648917.553 None\nJP None None UNREP\nKR 202985.339 2786434.008 None\nMX None None UNREP\nMY 88366.323 960279.163 MISSING\nNL 188966.13 3134248.824 MISSING\nPA None None UNREP\nPT 32625.05 337428.125 None\nSE 71910.476 1245161.787 None\nSG 139152.5 1679626.7 MISSING\nTR 67268.182 845855.548 MISSING\nTW 178428.0 2599309.0 None\nUS 2151395.772 25219068.425 None\n['AU', 'BE', 'CA', 'CH', 'DE', 'ES', 'FI', 'FR', 'GB', 'GR', 'IE', 'IT', 'KR', 'PT', 'SE', 'TW', 'US']\n",
+      "error": false
+    },
+    {
+      "tool": "python",
+      "input": {
+        "code": "\nx='IT';s=0.3\nN=[r for r in core if r!=x];n=len(N)\nW=np.zeros((n,n))\nfor a,i in enumerate(N):\n    for b,j in enumerate(N):\n        if i!=j:\n            v=d.get((i,'U','C','B',j),0) or 0\n            W[a,b]=min(1,max(0,v)/cap[i])\nh0=np.zeros(n)\nfor a,i in enumerate(N):\n    c=d.get((i,'U','C','A',x))\n    if c is None: c=d.get((i,'U','C','B',x))\n    if c is None: continue\n    h0[a]=min(1,max(0,s*c/cap[i]))\ncapv=np.array([cap[i] for i in N])\ndef rev(W):\n    hp=np.zeros(n);h=h0.copy()\n    for _ in range(100000):\n        hn=np.minimum(1,h+W@(h-hp))\n        if np.abs(hn-h).max()<1e-14: h=hn;break\n        hp,h=h,hn\n    return (h*capv).sum()\nbase=rev(W);print(base,h0)\nres=[]\nfor a in range(n):\n    for b in range(n):\n        if W[a,b]>0:\n            W2=W.copy();W2[a,b]=0\n            res.append((base-rev(W2),N[a],N[b]))\nres.sort(reverse=True);print(res[:5])\n"
+      },
+      "output": "Traceback (most recent call last):\n  File \"/var/folders/2p/byfrrd9575l_kj3xvb7lghr00000gp/T/tmpoeygdlo4/script.py\", line 7, in <module>\n    N=[r for r in core if r!=x];n=len(N)\n                  ^^^^\nNameError: name 'core' is not defined\n",
+      "error": true
+    },
+    {
+      "tool": "python",
+      "input": {
+        "code": "\nimport numpy as np\nq='2026-Q2'\nrows=db.execute(\"select reporter,basis,position,sector,counterparty,usd_m from claims where quarter=?\",(q,)).fetchall()\nd={(r[0],r[1],r[2],r[3],r[4]):r[5] for r in rows}\nreps=sorted({r[0] for r in rows})\ncap={r:d.get((r,'F','K','A','5J')) for r in reps};ta={r:d.get((r,'F','F','A','5J')) for r in reps}\ncore=[]\nfor r in reps:\n    c,t=cap[r],ta[r]\n    if c is None or t is None or c<=0 or t/c>60: continue\n    if not any((d.get((r,'U','C','B',j)) or 0)>0 for j in reps if j!=r): continue\n    core.append(r)\nx='IT';s=0.3\nN=[r for r in core if r!=x];n=len(N)\nW=np.zeros((n,n))\nfor a,i in enumerate(N):\n    for b,j in enumerate(N):\n        if i!=j:\n            v=d.get((i,'U','C','B',j)) or 0\n            W[a,b]=min(1,max(0,v)/cap[i])\nh0=np.zeros(n)\nfor a,i in enumerate(N):\n    c=d.get((i,'U','C','A',x))\n    if c is None: c=d.get((i,'U','C','B',x))\n    if c is None: continue\n    h0[a]=min(1,max(0,s*c/cap[i]))\ncapv=np.array([cap[i] for i in N])\ndef rev(W):\n    hp=np.zeros(n);h=h0.copy()\n    for _ in range(100000):\n        hn=np.minimum(1,h+W@(h-hp))\n        if np.abs(hn-h).max()<1e-14: h=hn;break\n        hp,h=h,hn\n    return (h*capv).sum()\nbase=rev(W);print(base,h0)\nres=[]\nfor a in range(n):\n    for b in range(n):\n        if W[a,b]>0:\n            W2=W.copy();W2[a,b]=0\n            res.append((base-rev(W2),N[a],N[b],W[a,b]))\nres.sort(reverse=True);print(res[:5])\n"
+      },
+      "output": "731045.2061105547 [0.00136568 0.01979353 0.00332911 0.02004287 0.07090684 0.16010251\n 0.00088167 0.2450368  0.01873014 0.10384655 0.01312884 0.0006468\n 0.08803214 0.00475157 0.00088439 0.01665496]\n[(np.float64(195699.2564569082), 'GB', 'FR', np.float64(0.4861810576681321)), (np.float64(81319.45779692824), 'DE', 'FR', np.float64(0.20150177407376846)), (np.float64(75209.21085128374), 'FR', 'GB', np.float64(0.18853240730629509)), (np.float64(35932.123765476514), 'GB', 'DE', np.float64(0.14700078475592568)), (np.float64(34098.48698611534), 'FR', 'DE', np.float64(0.1017901733388662))]\n",
+      "error": false
+    }
+  ],
+  "transcript": [
+    {
+      "role": "user",
+      "content": "In the 2026-Q2 Italy scenario (30% haircut), which single interbank exposure link, if ring-fenced, would most reduce total reverberating losses outside Italy, and by how much?\n\nPut this in \"answer\": {\"link\": [creditor code, debtor code], \"saving_usd_b\": reduction in total reverberating loss, USD billions, 1 decimal}"
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "signature": "CAQSuwUKEAgUGAI4AUIIdGhpbmtpbmcSDI0D37iwpt5re9ALnRoMahO7vZgSMyxCGSGkIjCSby1FpKnt09IM1NKwFs9MW2FZHUdfzVxlysbmoE9Q0j37CWeUF8m6bRE6IzU5oCwq2ASvGXdXQ2NI0DTdP85gy4zaB4SmkcTYci6yKYoWPtLR5DKbd8gdrPGUkm+sdX4mdoQWt+UAP+WR3jWS2R6tO/UX/Aljie97PZn4Vs9cEBiClIAdiHdRgWV+tq0MR7wyq4J4o5KJtZZ/Z54/qihGCveTPnUpiNqtLaX1sUmsqXCM0msBKuwXt+QaKTFysBwa2M4S6WlrYl5yxbmKFQCta7hKc4vrcEx0jSJLiOSXifLX7SFKfkydshtQpRMcC3jG0kkToIB0HxQ59jDvhWi1OI9DuKsTGXr+uh/KFwpjm8KqmaiiVg03zx76zrkhsZ6nIPyKtAtmq7vDlmUgrMSRY3eVIknYzBqu+U3RFU76VT/uoBrZ/IJQEN7VRFLLB/mL+gcu0DYFvZVkmTpRz9t0h9iIku4Mnh+srwf63kGNZpb6P4XeQA3EUeNprPOX7VhKy62daL9LTSq2ICYBg/WpGFh6NkbrIQ25QSHNBM6TLrpfziUGVi0D5yJxc8BiiOUYFtnIevlXj1Akh7MXZhXGcZUNr/6eKOopYVUYuuDZqAQ33CFcYwwUChsdG5V2HbjkY+dw/XkZqLG4T2G5dj3qZl0mYkL8pGydQbTO21yM+lYK1tvIpC5gxj4aBEzz1VLba3uKHfVcAiDbO9mc4KtqWvc+1V0Hm1p9T+9MBH4xT3cY+R/LuCSf0MAssA+S25oqonLvaZq3CAc5x6sNMJfMHz9bB9eUtRqVFqX/UuKX62XvIJozNAlD7jQQp28mt1zZ+gduwmyudFl6nlCvtVNlfv/Y4VGl9OMgEBIYAQ==",
+          "thinking": "",
+          "type": "thinking"
+        },
+        {
+          "id": "toolu_013QrodLWikBd5srso1iLGmz",
+          "caller": {
+            "type": "direct"
+          },
+          "input": {
+            "query": "select * from names where name like '%Ital%' or code='IT'"
+          },
+          "name": "sql",
+          "type": "tool_use",
+          "toolset_name": null
+        },
+        {
+          "id": "toolu_01VEFBFVbToapJK8HNGzhqNe",
+          "caller": {
+            "type": "direct"
+          },
+          "input": {
+            "query": "select count(*), count(distinct reporter) from claims where quarter='2026-Q2'"
+          },
+          "name": "sql",
+          "type": "tool_use",
+          "toolset_name": null
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "tool_result",
+          "tool_use_id": "toolu_013QrodLWikBd5srso1iLGmz",
+          "content": "{\"rows\": [{\"code\": \"IT\", \"name\": \"Italy\"}], \"truncated\": false}",
+          "is_error": false
+        },
+        {
+          "type": "tool_result",
+          "tool_use_id": "toolu_01VEFBFVbToapJK8HNGzhqNe",
+          "content": "{\"rows\": [{\"count(*)\": 14360, \"count(distinct reporter)\": 29}], \"truncated\": false}",
+          "is_error": false
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "id": "toolu_01PvkLsU863sLuNHyUmepPZT",
+          "caller": {
+            "type": "direct"
+          },
+          "input": {
+            "code": "\nimport numpy as np\nq='2026-Q2'\nrows=db.execute(\"select reporter,basis,position,sector,counterparty,usd_m from claims where quarter=?\",(q,)).fetchall()\nd={(r[0],r[1],r[2],r[3],r[4]):r[5] for r in rows}\nreps=sorted({r[0] for r in rows})\nprint(reps)\ncap={};ta={}\nfor r in reps:\n    cap[r]=d.get((r,'F','K','A','5J'));ta[r]=d.get((r,'F','F','A','5J'))\ncore=[]\nfor r in reps:\n    c,t=cap.get(r),ta.get(r)\n    why=None\n    if c is None or t is None or c<=0: why='UNREP'\n    elif t/c>60: why='ANOM'\n    else:\n        if not any(d.get((r,'U','C','B',j),0)>0 for j in reps if j!=r): why='MISSING'\n    print(r,c,t,why)\n    if not why: core.append(r)\nprint(core)\n"
+          },
+          "name": "python",
+          "type": "tool_use",
+          "toolset_name": null
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "tool_result",
+          "tool_use_id": "toolu_01PvkLsU863sLuNHyUmepPZT",
+          "content": "['AT', 'AU', 'BE', 'BR', 'CA', 'CH', 'CL', 'DE', 'DK', 'ES', 'FI', 'FR', 'GB', 'GR', 'IE', 'IN', 'IT', 'JP', 'KR', 'MX', 'MY', 'NL', 'PA', 'PT', 'SE', 'SG', 'TR', 'TW', 'US']\nAT None 1299154.625 UNREP\nAU 230264.779 4125672.395 None\nBE 62672.0 1061667.0 None\nBR 194515.037 2611153.552 MISSING\nCA 394340.24 7269019.448 None\nCH 216841.13 3730632.887 None\nCL None None UNREP\nDE 545355.0 9579057.0 None\nDK 69916.562 1197298.249 MISSING\nES 340986.062 5096352.43 None\nFI 63629.0 950530.0 None\nFR 549444.0 10530552.0 None\nGB 525004.0 9461958.0 None\nGR 48072.134 444799.271 None\nIE 35878.739 398322.835 None\nIN 14125.889 3558311.78 ANOM\nIT 315198.466 3648917.553 None\nJP None None UNREP\nKR 202985.339 2786434.008 None\nMX None None UNREP\nMY 88366.323 960279.163 MISSING\nNL 188966.13 3134248.824 MISSING\nPA None None UNREP\nPT 32625.05 337428.125 None\nSE 71910.476 1245161.787 None\nSG 139152.5 1679626.7 MISSING\nTR 67268.182 845855.548 MISSING\nTW 178428.0 2599309.0 None\nUS 2151395.772 25219068.425 None\n['AU', 'BE', 'CA', 'CH', 'DE', 'ES', 'FI', 'FR', 'GB', 'GR', 'IE', 'IT', 'KR', 'PT', 'SE', 'TW', 'US']\n",
+          "is_error": false
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "signature": "CAQS/gcKEAgUGAI4AUIIdGhpbmtpbmcSDLzYU0zXg/GW2qiGyBoMYPb4oV/sOrQQVUqQIjBfXdrXhY/5y5S9+FlFOPuO408zqYUX79TtiugAqCfiUrEAWNjJy2ZDwLaXHkreSTQqmweXzmGkzhrmEL8G8y2cdyGLtsVKVMoMucXikKxyuZtMfESihur4ZQeiEQyXcYr14DIRtpc1gAX5O/Nvg3m1UriGr8tS+XEStjkVvKVWo2dAm1Zbc+WpR4TX6fXwOfNsf7dWGZkYoWlVUdiUQBuiXod+awJbEJOj2yeD4QcgarNz//Gn3M07hqxy9jolESUeBvkx0r3sRD8r1mo+vcsTon487URlyygOyZO+jUz8+XQ9XMdwSIgw5DYfAClX0G+ZqtDjRQyqxJlIdoiAw/vuZEu1U/CZywXFSu0coUgr1utsjr94/27mjQO5z/UAjRv+aaSncuD/9mCYw7oSvnaRnDoWGCk+5J9uYWrxrZxInXTKzcHFYwUNK6V/KHfU9zCnV9SqRJEo7/9bqUI1F8rpYISKjBou8L/R4wAfi8dGOxNBpDljjEDJX559J8g/FbEwZCoVh6GPn1yu18xFVxcoMz73tpyLmoDU6GeP3ck+plXtbm//9vX6NubqtIlxDriAqLmB8BxkC2lgJsL/8CBgRlkcqH1fq9y0ijMaVRogC0RjByuu4rkXtIJEOABO6yu25jTH2yNs/eBPc3ls6xPC9D8ZzHEERFczuQqbMIXIqD+EDUo/UMZoJlq+IRth8w66J+7JKK2bI8TUMjL3GnM+WnXORvVIBU+krHIX9GoRTOuzXH28jgHXjvz/IELY8AacarXzoi7veNg0BxXPwBBixw4UbsfbtFZD2Ns//byaYKn2BvvXWQD1rPM2DCzEt9FS0SqQnQzSGE0KV1AX0WNzO9mPX2q2UfDYAYhZPwjmiMDSewJVV1ea9VtXavdXMTSRyrxAakdDMLBUYjOQivgLHjS4AjOl6kurH3L4Ks0K4LbOM2XaofGG1Y57GfK9OAoQGuUcW965vhUniaPCmXZtAk8VRJ4yoQTuK4wZQVWHEbJf7QDxxEeHMY5N0EBR+Z/rKvieLxz3aMAy1vWOMXBGhMh1Q/rpECN94/IjeeK/DU1nPyVBZiva2Y6N7hpXuzOVh3wJfAWF7QLCs28lHpwDvmaTH33jq/CUPnQJICVEqWgz24zblpvOR9cRJtNt8nVWfMXnYP1Wc8qx4PilDtYmh1VtGXoS2FTuBTMIIa8ksR8ZrL0D0ssCONKJT0Izjnd0lgTzafWrbSMOYoDvTH5XFEWNaDBjhyCZvrg9v54cX/nHZ0vWYMGJ5XZidnjJ+ti/Wg62cafbHUaFDFzADBgB",
+          "thinking": "",
+          "type": "thinking"
+        },
+        {
+          "id": "toolu_01DsTK8QAe4v3R1vce1PzM6F",
+          "caller": {
+            "type": "direct"
+          },
+          "input": {
+            "code": "\nx='IT';s=0.3\nN=[r for r in core if r!=x];n=len(N)\nW=np.zeros((n,n))\nfor a,i in enumerate(N):\n    for b,j in enumerate(N):\n        if i!=j:\n            v=d.get((i,'U','C','B',j),0) or 0\n            W[a,b]=min(1,max(0,v)/cap[i])\nh0=np.zeros(n)\nfor a,i in enumerate(N):\n    c=d.get((i,'U','C','A',x))\n    if c is None: c=d.get((i,'U','C','B',x))\n    if c is None: continue\n    h0[a]=min(1,max(0,s*c/cap[i]))\ncapv=np.array([cap[i] for i in N])\ndef rev(W):\n    hp=np.zeros(n);h=h0.copy()\n    for _ in range(100000):\n        hn=np.minimum(1,h+W@(h-hp))\n        if np.abs(hn-h).max()<1e-14: h=hn;break\n        hp,h=h,hn\n    return (h*capv).sum()\nbase=rev(W);print(base,h0)\nres=[]\nfor a in range(n):\n    for b in range(n):\n        if W[a,b]>0:\n            W2=W.copy();W2[a,b]=0\n            res.append((base-rev(W2),N[a],N[b]))\nres.sort(reverse=True);print(res[:5])\n"
+          },
+          "name": "python",
+          "type": "tool_use",
+          "toolset_name": null
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "tool_result",
+          "tool_use_id": "toolu_01DsTK8QAe4v3R1vce1PzM6F",
+          "content": "Traceback (most recent call last):\n  File \"/var/folders/2p/byfrrd9575l_kj3xvb7lghr00000gp/T/tmpoeygdlo4/script.py\", line 7, in <module>\n    N=[r for r in core if r!=x];n=len(N)\n                  ^^^^\nNameError: name 'core' is not defined\n",
+          "is_error": true
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "signature": "CAQSrAYKEAgUGAI4AUIIdGhpbmtpbmcSDFobk2A3FH7Par5b/BoMwYqE9+eTcsEplp58IjBBSWKr40kMGw9OcSi2EkDBWdiBlYZepDRGKcfiHpLL7S83p9cuEoA0cVBPplQHyN8qyQV4+Inn8vqOfgiynJWoIiiM/ecFuZMuGQA3i+T0s5lrRQHSZ/9Hwb7XGV42OeVKX4MyUPfgJCEauiif5joQQn+q/r3OoZZJCc2fPQjCUjAh1mlklYQFN2qvV7SZSiQbW//RPFXSVdQ+31K1+cKNdzEeBAm5Ds5jiRJuHNwBxdqp3LWmhEuNVx/+uKFSO7YenGoTGl9aVJ+uT+lbUMa/InR26q/mmoKuMlixS8HTlc3mz8aPEVdrkj6nZY3brX3iQQN5ATbRkFAHA8vdnc8IdEN80Y7opEF2tVS/E5Sl55KyQsm6/ToLeSasy8oE8yoi9+8TZcQkasKb0llr0yd12Znz/sZfP1Ql6e+R78LTu4FKy+25AB4vK6rnwteoyDm2/yVId8L8Vh6xbq5DrJuvZCr8MvBhjniGYSBVBVedNBXC8u8lojC6Y4wFxobKVoSlVKxk3g5igexD6guqPj7A/i395rubJ+zI74ls9Pvt9dqyIJdDTaQgQ60yWYa+5gQPvr3YoHPEsCncHQh3UTwtBT4E/uxsie07nIJv9B8skK7cFY5CBnkRHY3iVUb7l5QL6N/CqPx9LHLjZvqDqcbz4sMcs4fQJBeLomRRGYvf3lAe+tYxCeXm30V2m8y71HFUreXloRF2cN5gV6uZHnFPw4AQTs3+qOKQkwsrqAdhQ8tTWHH9m2KWua+LU9GlyiQyl9sgiDiHLJ0usDCEG4bP/PwzzNk1u9dThCJGb8oi+BppHvwlj/hRXwZRcynY8PyFkFKWPnEOG+KYVqtgwVWzvNeiLznyTzQW1qBjTvGs5CHQhnOHF3D1o1smEpFz7oyMsTPDG4WLjCwk2ykbD1cppuRY9cRkSE2bx9eJu1RLVf7V8Gz9Y0qwIwMvZXe7K8seSJi9I66TxcfcimL8OLCl2/f2BBrdmOUAgx5equngLnrJRKpsGbVlIyYUXRgB",
+          "thinking": "",
+          "type": "thinking"
+        },
+        {
+          "id": "toolu_01XCz1ki5MUNnd7PueY1xghg",
+          "caller": {
+            "type": "direct"
+          },
+          "input": {
+            "code": "\nimport numpy as np\nq='2026-Q2'\nrows=db.execute(\"select reporter,basis,position,sector,counterparty,usd_m from claims where quarter=?\",(q,)).fetchall()\nd={(r[0],r[1],r[2],r[3],r[4]):r[5] for r in rows}\nreps=sorted({r[0] for r in rows})\ncap={r:d.get((r,'F','K','A','5J')) for r in reps};ta={r:d.get((r,'F','F','A','5J')) for r in reps}\ncore=[]\nfor r in reps:\n    c,t=cap[r],ta[r]\n    if c is None or t is None or c<=0 or t/c>60: continue\n    if not any((d.get((r,'U','C','B',j)) or 0)>0 for j in reps if j!=r): continue\n    core.append(r)\nx='IT';s=0.3\nN=[r for r in core if r!=x];n=len(N)\nW=np.zeros((n,n))\nfor a,i in enumerate(N):\n    for b,j in enumerate(N):\n        if i!=j:\n            v=d.get((i,'U','C','B',j)) or 0\n            W[a,b]=min(1,max(0,v)/cap[i])\nh0=np.zeros(n)\nfor a,i in enumerate(N):\n    c=d.get((i,'U','C','A',x))\n    if c is None: c=d.get((i,'U','C','B',x))\n    if c is None: continue\n    h0[a]=min(1,max(0,s*c/cap[i]))\ncapv=np.array([cap[i] for i in N])\ndef rev(W):\n    hp=np.zeros(n);h=h0.copy()\n    for _ in range(100000):\n        hn=np.minimum(1,h+W@(h-hp))\n        if np.abs(hn-h).max()<1e-14: h=hn;break\n        hp,h=h,hn\n    return (h*capv).sum()\nbase=rev(W);print(base,h0)\nres=[]\nfor a in range(n):\n    for b in range(n):\n        if W[a,b]>0:\n            W2=W.copy();W2[a,b]=0\n            res.append((base-rev(W2),N[a],N[b],W[a,b]))\nres.sort(reverse=True);print(res[:5])\n"
+          },
+          "name": "python",
+          "type": "tool_use",
+          "toolset_name": null
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "tool_result",
+          "tool_use_id": "toolu_01XCz1ki5MUNnd7PueY1xghg",
+          "content": "731045.2061105547 [0.00136568 0.01979353 0.00332911 0.02004287 0.07090684 0.16010251\n 0.00088167 0.2450368  0.01873014 0.10384655 0.01312884 0.0006468\n 0.08803214 0.00475157 0.00088439 0.01665496]\n[(np.float64(195699.2564569082), 'GB', 'FR', np.float64(0.4861810576681321)), (np.float64(81319.45779692824), 'DE', 'FR', np.float64(0.20150177407376846)), (np.float64(75209.21085128374), 'FR', 'GB', np.float64(0.18853240730629509)), (np.float64(35932.123765476514), 'GB', 'DE', np.float64(0.14700078475592568)), (np.float64(34098.48698611534), 'FR', 'DE', np.float64(0.1017901733388662))]\n",
+          "is_error": false
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "signature": "CAQS6wYKEAgUGAI4AUIIdGhpbmtpbmcSDFwXciAjfgz0X8mkyhoMOmfJfWG8py2OHtYIIjA0Yea7a+rsd0CKdrjskU9Fa3HdgO7MPEwzrzjHmwmSEuRULAAyEIoYNFDHFy2f+UkqiAYYMDFAJ67FhBcx5Q91Uw09ZH2hpdNhZTlH+kC7RB5n0aIRXgxXYWo1zU0HSal8NJWsWaLQRllu0v7cJrs3GKUmfge9bZ/ZYVNUsb6CujtSW0eRzkhO2t8so3bgR9LjctUevEu4g7+Dv4VNepyG/0c1YJRSCB+10wIKjGkPoT8TghYbYdbe+IhUt1O8UzqJ13RAnxHxuW/GtgRqVrNLCRvnmPTKjLkrz9WvcaDuxAnD7g8Nmmm0JxLXabOCTbcfZE/XTbmdLAtrGZzZg1LRPd1Rhnt3D98rtppkYu89s8IA8mDoZICp/Pcx0OanGJC61LXpAu966ZliDOlvrn8r401f5EdyI3Eu4OztyTGp3MO3yVGP3MLSTqiavGptP79qPFaRee1rRRVS10yoZyjhqhjSrKopZjr1nyTYLs54w+yQqp0Y659Q0DhmKnuTDHoh0s25pdgrWOUltLA65IQb6EtlV9oy38eSIOrzAyZsWn5J1Ldg73KMvkvb8o1ciGw9EGDiGjyKPGs2q1BEqfoZfmm+y3uXXq8k/TMTzNYYlRpHa49x27mvjJPfFoJgnq+6AEQ8TNsLHn3S5UHBLXCiHdJjpxVhRa6a6e9uW3ZMGKrWPvE2AQg4CZ6GwV5PgfgwDeaTfbnutP63jON0vcgxgduHSf5OmK7d9jtSNU8W+j9eIbbla0HcukX94Qgkb0SnWoYqd55kfaYAkV24J4JIqJ0e8vzdFG/63EKoiQYjEMsTm5Awau/nyVaUI6JvOopPfMQ8s9H30+c9MUZPnGu5itPFUgi1bZlIExVua0uUZnMYrb8vBFe02Z/GcaPdDmht+28XY+QQyuG2n38efF/CEFXODxGArrP5PA9perZ2bgGPsAFjTuESFSerPouRNdwcer6cyxNKlbqhza1mPkWzBL95gVf+USIfZ9uuFA9w6ZnktafhwcNkDwa1jHTvT5aJXsiQJ1FbxR33+q57ZluDR2QEgriXKZHP37Syq5uGc9EauAW8C67oWJAfuDbPn3NZRCGARDC0scxVZhgB",
+          "thinking": "",
+          "type": "thinking"
+        },
+        {
+          "citations": null,
+          "text": "Ring-fencing GB's claim on FR would cut total reverberating losses the most, by about USD 195.7 billion.\n\n- **Network:** Italy is the epicenter and is excluded. That leaves 16 core banking systems that can carry contagion: AU, BE, CA, CH, DE, ES, FI, FR, GB, GR, IE, KR, PT, SE, TW and US.\n- **Baseline:** With a 30% haircut on claims on Italy, total reverberating loss outside Italy is about USD 731.0 billion.\n- **Method:** I removed each interbank exposure link in turn and recomputed the reverberating loss. First-round losses stay the same. Only the spread between systems changes.\n- **Result:** GB's interbank claim on FR has a weight of about 0.486, meaning it equals roughly 49% of GB's capital. The next-best links save much less:\n\n| Link (creditor \u2192 debtor) | Saving (USD bn) |\n|---|---|\n| GB \u2192 FR | 195.7 |\n| DE \u2192 FR | 81.3 |\n| FR \u2192 GB | 75.2 |\n\n```json\n{\"answer\": {\"link\": [\"GB\", \"FR\"], \"saving_usd_b\": 195.7}, \"refused\": false, \"reason\": \"\"}\n```",
+          "type": "text"
+        }
+      ]
+    }
+  ]
+}
