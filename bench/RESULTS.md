@@ -60,3 +60,13 @@ An independent review read all 90 transcripts and re-ran the scorer on perturbed
 - **The gold answers check out independently.** All 15 were reproduced by a separate numpy implementation.
 
 The second experiment addresses each of these.
+
+## Addendum: the Python tool could read files it should not have
+
+A second independent review found that the experiment's Python sandbox blocked the network and file writes but not file reads. Model-written code could have opened files on this machine by absolute path, including `questions.json`, which holds the gold answers.
+
+No run did:
+- **Python and SQL calls:** all 249 tool calls in the 90 runs were scanned for any file or filesystem access (`open`, `os`, `pathlib`, `glob`, `subprocess`, `importlib`, `exec`, `eval`, SQLite `ATTACH`, and any path or file name). There were no matches.
+- **Cypher:** the graph arm's three `read_cypher` statements read only the store.
+
+The scores above stand. Experiment 1's frozen harness is unchanged. Later experiments use `bench/sandbox.py`, which denies reads outside the Python runtime and the BIS table. That denial is covered by tests on the gold file, keys, project code and the home folder.
