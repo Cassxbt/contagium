@@ -65,8 +65,8 @@ The second experiment addresses each of these.
 
 A second independent review found that the experiment's Python sandbox blocked the network and file writes but not file reads. Model-written code could have opened files on this machine by absolute path, including `questions.json`, which holds the gold answers.
 
-No run did:
-- **Python and SQL calls:** all 249 tool calls in the 90 runs were scanned for any file or filesystem access (`open`, `os`, `pathlib`, `glob`, `subprocess`, `importlib`, `exec`, `eval`, SQLite `ATTACH`, and any path or file name). There were no matches.
+No agent-written access attempt was detected:
+- **Python and SQL calls:** all 249 tool calls in the 90 runs were scanned for file or filesystem access: `open`, `os`, `pathlib`, `Path(`, `glob`, `listdir`, `walk`, `subprocess`, `importlib`, `__import__`, `exec`, `eval`, `read_text`, SQLite `ATTACH`, `load_extension` and `readfile`, plus the strings `/Users`, `../`, `questions`, `.env` and `bench`. There were no matches. This is a scan of what the agents wrote, not an operating-system trace: the interpreter and its libraries necessarily read files.
 - **Cypher:** the graph arm's three `read_cypher` statements read only the store.
 
-The scores above stand. Experiment 1's frozen harness is unchanged. Later experiments use `bench/sandbox.py`, which denies reads outside the Python runtime and the BIS table. That denial is covered by tests on the gold file, keys, project code and the home folder.
+The scores above stand. Experiment 1's frozen harness is unchanged. Later experiments use `bench/sandbox.py`: a persistent session per run, whose interpreter comes from an environment holding only numpy and pandas, and which may read only that interpreter, system libraries, the BIS table and its own scratch folder. Its tests try the gold file, project files, files outside the home folder, another session's scratch, links, subprocesses and the network.
