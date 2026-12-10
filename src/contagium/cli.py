@@ -101,7 +101,10 @@ def run(args: argparse.Namespace) -> dict:
         unpublished = ", ".join(coverage["no_claims_published"])
         print(f"  no claims published by {unpublished}: counted as zero")
     for held in coverage["excluded_holders"]:
-        amount = _billions(held["claims_usd_m"]) if held["claims_usd_m"] else "claims"
+        if held["claims_usd_m"] is not None:
+            amount = _billions(held["claims_usd_m"])
+        else:
+            amount = f"only immediate-basis claims ({_billions(held['immediate_basis_usd_m'])})"
         print(f"  {held['code']} holds {amount} but is outside the model ({held['refusal']})")
     return result
 

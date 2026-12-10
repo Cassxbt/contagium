@@ -135,7 +135,8 @@ MATCH (i:Jurisdiction)-[s:STANDING {quarter: $q}]->()
 WHERE i.code <> $x
 OPTIONAL MATCH (i)-[c:CLAIM {quarter: $q}]->(:Jurisdiction {code: $x})
 RETURN i.code AS code, s.tier AS tier, s.refusal AS refusal, s.equity_usd_m AS equity,
-       c IS NOT NULL AS has_claim, c.usd_m AS usd_m, c.banks_usd_m AS banks_usd_m
+       c IS NOT NULL AS has_claim, c.usd_m AS usd_m, c.banks_usd_m AS banks_usd_m,
+       c.immediate_usd_m AS immediate_usd_m
 ORDER BY code
 """
 
@@ -259,6 +260,7 @@ def _coverage(
             "code": h["code"],
             "refusal": h["refusal"],
             "claims_usd_m": h["usd_m"] if h["usd_m"] is not None else h["banks_usd_m"],
+            "immediate_basis_usd_m": h["immediate_usd_m"],
             "direct_share_not_propagated": _direct_share(h, shock),
         }
         for h in holders
