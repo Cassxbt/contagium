@@ -1,0 +1,10 @@
+{
+  "source": "https://data.bis.org/static/bulk/WS_CBS_PUB_csv_col.zip",
+  "retrieved_utc": "2026-12-10T16:30:08Z",
+  "sha256": "52d477da09d3cc42d2e5414673ab3cae2836c65c40bf784824841a7449b8906b",
+  "member": "WS_CBS_PUB_csv_col.csv",
+  "first_quarter": "2005-Q1",
+  "observations": 1256875,
+  "attribution": "Source: Bank for International Settlements (BIS), Consolidated banking statistics. Not an official BIS product.",
+  "extract_sha256": "aedc9970cf68e3b56235e85636a7e0c75a4f7c8665945752925977216486bca7"
+}
