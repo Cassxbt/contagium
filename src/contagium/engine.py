@@ -209,12 +209,6 @@ class Run:
     coverage: dict = field(default_factory=dict)
 
     @property
-    def lower_bounds(self) -> list[dict]:
-        """Creditors whose total claims on the epicenter are unpublished; the interbank figure
-        stands in, which is not a guaranteed lower bound."""
-        return self.coverage.get("totals_unpublished", [])
-
-    @property
     def _foreign(self) -> np.ndarray:
         return np.array([code != self.epicenter for code in self.codes])
 
