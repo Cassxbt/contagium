@@ -9,7 +9,7 @@ import { after, before, test } from "node:test";
 import { chromium } from "playwright-core";
 import { build } from "vite";
 
-import { bn, percent, points, signedBn } from "../app/model.ts";
+import { bn, points, share as percent, signedBn } from "../app/model.ts";
 import { serve } from "./browser/serve.mjs";
 
 const web = new URL("../", import.meta.url);
@@ -25,6 +25,7 @@ const base = find(["scenario", "2026-Q2", "IT", 0.3, null, false]);
 const cut = find(["scenario", "2026-Q2", "it", 0.3, [["gb", "fr"]], false]);
 const route = find(["chains", "2026-Q2", "IT", 0.3, "GB", null, false, 10]).chains[0];
 const gb = (scenario) => scenario.systems.find((s) => s.code === "GB");
+const recorded = JSON.parse(readFileSync(new URL("public/verify.json", web), "utf8")).answers.length;
 
 let server;
 let browser;
@@ -41,8 +42,8 @@ after(async () => {
   server?.close();
 });
 
-async function open({ delay } = {}) {
-  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+async function open({ delay, path = "/", viewport = { width: 1440, height: 900 }, reducedMotion } = {}) {
+  const page = await browser.newPage({ viewport, reducedMotion });
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   page.on("console", (message) => message.type() === "error" && errors.push(message.text()));
@@ -50,7 +51,7 @@ async function open({ delay } = {}) {
     await new Promise((wait) => setTimeout(wait, delay));
     await route.continue();
   });
-  await page.goto(`http://127.0.0.1:${server.address().port}/`);
+  await page.goto(`http://127.0.0.1:${server.address().port}${path}`);
   return { page, errors };
 }
 
@@ -66,13 +67,17 @@ test("the opening screen states the Python package's figures", { skip }, async (
     bn(base.total_loss_usd_m.single_pass),
     bn(base.total_loss_usd_m.reverberating),
     percent(gb(base).single_pass),
-    `${base.rounds.reverberating} iterations`,
-    `${base.coverage.excluded_holders.length} holders excluded`,
-    `${base.coverage.missing_interbank_links.length} links unpublished`,
+    `${base.rounds.reverberating} rounds`,
+    `${base.coverage.excluded_holders.length} others hold claims on Italy`,
+    `${base.coverage.missing_interbank_links.length} links between modelled systems were never published`,
   ]) {
     assert.ok(copy.includes(figure), `${figure} is not on the screen:\n${copy}`);
   }
-  assert.match(copy, /Banks in the United Kingdom lose 1\.9% of their equity directly, and 25\.5%/);
+  assert.match(copy, /banks headquartered in the United Kingdom would lose 1\.9% of their capital directly, and 25\.5%/);
+  const hook = await page.locator(".hook").innerText();
+  assert.ok(hook.includes(percent(gb(base).first_round)) && hook.includes(percent(gb(base).reverberating)), hook);
+  const trace = await page.locator(".trace-line").innerText();
+  assert.match(trace, /^Relate ran \d{3,} Cypher statements in this tab for what is on screen/, trace);
   assert.match(copy, /Their strongest route runs through France\./);
   const dock = await page.locator(".dock li").allInnerTexts();
   assert.equal(dock.length, base.coverage.excluded_holders.length);
@@ -101,7 +106,7 @@ test("removing the exposure shows the Python package's counterfactual", { skip }
   }
   assert.equal(cut.first_round_loss_usd_m, base.first_round_loss_usd_m);
   assert.ok(delta.includes(`Direct loss unchanged at ${bn(base.first_round_loss_usd_m)}`));
-  assert.match(await page.locator(".stamp").innerText(), /CUT GB→FR/i);
+  assert.match(await page.locator(".stamp").innerText(), /REMOVED GB→FR/i);
   assert.deepEqual(errors, []);
   await page.close();
 });
@@ -138,7 +143,7 @@ test("every frame during a change shows one answer, never a mix", { skip }, asyn
   }
   const frames = await page.evaluate(() => window.samples);
   const mixed = frames.filter(({ stamp, figure, delta }) => {
-    const isCut = /cut GB→FR/.test(stamp);
+    const isCut = /removed GB→FR/.test(stamp);
     return isCut !== delta || !figure.endsWith(isCut ? "7.0%" : "25.5%");
   });
   assert.ok(frames.length > 10);
@@ -178,7 +183,7 @@ test("an instrument link reproduces its result, and a bad link says what is wron
   await page.waitForSelector(".ledger tbody tr", { timeout: 30_000 });
   const row = await page.locator(".ledger tbody tr", { hasText: "United Kingdom" }).first().innerText();
   assert.ok(row.includes(percent(gb(cut).reverberating)), row);
-  assert.match(await page.locator(".stamp").innerText(), /CUT GB→FR/i);
+  assert.match(await page.locator(".stamp").innerText(), /REMOVED GB→FR/i);
   await page.goto(`http://127.0.0.1:${port}/app?h=2&h=0.5&zoom=1`);
   const alert = await page.locator(".instrument > .refusal").innerText();
   assert.match(alert, /zoom is not a setting/);
@@ -203,9 +208,76 @@ test("/verify recomputes the recorded answers in the tab, and the story says so"
   await page.waitForSelector("text=Recompute them here", { timeout: 30_000 });
   await page.waitForFunction(() => !document.querySelector(".verify .action")?.disabled, null, { timeout: 30_000 });
   await page.click("text=Recompute them here");
-  await page.waitForFunction(() => /16 of 16 recomputed here match/.test(document.querySelector(".verify .state-line")?.textContent ?? ""), null, { timeout: 120_000 });
+  await page.waitForFunction(
+    (n) => new RegExp(`^${n} of ${n} recomputed here match$`).test(document.querySelector(".verify .state-line")?.textContent ?? ""),
+    recorded,
+    { timeout: 120_000 },
+  );
   await page.click("text=Story");
   await page.waitForSelector(".colophon", { timeout: 30_000 });
-  assert.match(await page.locator(".colophon-block").nth(2).innerText(), /16 of 16 recorded Python answers recomputed in this tab and matched/);
+  assert.match(
+    await page.locator(".colophon-block").nth(2).innerText(),
+    new RegExp(`${recorded} of ${recorded} recorded Python answers recomputed in this tab and matched`),
+  );
   await page.close();
+});
+
+test("removing a link keeps the reader where they are, and the keyboard can do it", { skip }, async () => {
+  const { page, errors } = await open({ path: "/app?x=IT&h=0.3" });
+  await page.waitForSelector(".ledger tbody tr", { timeout: 30_000 });
+  await page.locator(".remove-link select").selectOption("GB>FR");
+  await page.locator(".remove-link button").scrollIntoViewIfNeeded();
+  await page.evaluate(() => scrollTo(0, 400));
+  await page.locator(".remove-link button").focus();
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => /REMOVED GB→FR/i.test(document.querySelector(".result .stamp")?.textContent ?? ""), null, { timeout: 30_000 });
+  assert.ok((await page.evaluate(() => scrollY)) > 300, "the page did not jump to the top");
+  const row = await page.locator(".ledger tbody tr", { hasText: "United Kingdom" }).first().innerText();
+  assert.ok(row.includes(percent(gb(cut).reverberating)), row);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test("nothing can write the URL before the engine knows its quarters", { skip }, async () => {
+  const { page } = await open({ path: "/app", delay: 3_000 });
+  await page.waitForSelector(".rail-fields");
+  assert.equal(await page.locator(".rail-fields").evaluate((f) => f.disabled), true);
+  await page.locator(".check input").click({ force: true });
+  assert.equal(new URL(page.url()).search, "");
+  await page.waitForSelector(".ledger tbody tr", { timeout: 30_000 });
+  await page.locator(".check input").click();
+  await page.waitForFunction(() => location.search.includes("fail=1"));
+  assert.match(new URL(page.url()).search, /q=2026-Q2/);
+  await page.close();
+});
+
+test("the stacked story keeps the night chapter dark and its three states live", { skip }, async () => {
+  for (const options of [{ viewport: { width: 390, height: 844 } }, { reducedMotion: "reduce" }]) {
+    const { page, errors } = await open(options);
+    await page.waitForSelector(".chapter-block", { timeout: 30_000 });
+    const night = page.locator(".chapter-block").first();
+    assert.equal(await night.evaluate((el) => getComputedStyle(el).backgroundColor), "rgb(22, 10, 7)");
+    for (const [label, figure] of [
+      ["Direct", percent(gb(base).first_round)],
+      ["One pass", `${percent(gb(base).first_round)} → ${percent(gb(base).single_pass)}`],
+      ["Keeps circulating", `${percent(gb(base).first_round)} → ${percent(gb(base).reverberating)}`],
+    ]) {
+      await night.getByRole("button", { name: label, exact: true }).click();
+      assert.equal(await night.getByRole("button", { name: label, exact: true }).getAttribute("aria-pressed"), "true");
+      assert.equal(await night.locator(".node-focus .node-figure").textContent(), figure);
+    }
+    assert.deepEqual(errors, []);
+    await page.close();
+  }
+});
+
+test("no page scrolls sideways on a phone", { skip }, async () => {
+  for (const path of ["/", "/app", "/judges", "/verify"]) {
+    const { page } = await open({ path, viewport: { width: 390, height: 844 } });
+    await page.waitForSelector(".truth-ready", { timeout: 30_000 });
+    await page.waitForTimeout(500);
+    const wide = await page.evaluate(() => document.documentElement.scrollWidth);
+    assert.ok(wide <= 390, `${path} is ${wide} px wide`);
+    await page.close();
+  }
 });
