@@ -21,7 +21,7 @@ import {
   standing,
 } from "../src/engine.js";
 import { Graph } from "../src/graph.js";
-import { differences } from "./compare.mjs";
+import { differences } from "../src/compare.js";
 
 const web = new URL("../", import.meta.url);
 const read = async (name) => new Uint8Array(readFileSync(new URL(`public/data/${name}`, web)));

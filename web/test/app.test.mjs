@@ -145,3 +145,67 @@ test("every frame during a change shows one answer, never a mix", { skip }, asyn
   assert.deepEqual(mixed, []);
   await page.close();
 });
+
+test("the story shows one complete engine state at each scroll position", { skip }, async () => {
+  const { page, errors } = await open();
+  await page.waitForSelector(".story-track", { timeout: 30_000 });
+  const wanted = [
+    ["stage-night", percent(gb(base).first_round)],
+    ["stage-night", `${percent(gb(base).first_round)} → ${percent(gb(base).single_pass)}`],
+    ["stage-night", `${percent(gb(base).first_round)} → ${percent(gb(base).reverberating)}`],
+    ["stage-board", `${percent(gb(base).first_round)} → ${percent(gb(base).reverberating)}`],
+    ["stage-board", `${percent(gb(base).first_round)} → ${percent(gb(cut).reverberating)}`],
+    ["stage-paper", `${percent(gb(base).first_round)} → ${percent(gb(base).reverberating)}`],
+  ];
+  for (const [i, [stage, figure]] of wanted.entries()) {
+    await page.evaluate((i) => document.querySelectorAll(".story-track")[i].scrollIntoView({ block: "center" }), i);
+    await page.waitForFunction(
+      ([stage, figure]) =>
+        document.querySelector(".story")?.classList.contains(stage) &&
+        document.querySelector(".story-figure .node-focus .node-figure")?.textContent === figure,
+      [stage, figure],
+      { timeout: 5_000 },
+    );
+  }
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test("an instrument link reproduces its result, and a bad link says what is wrong", { skip }, async () => {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  const port = server.address().port;
+  await page.goto(`http://127.0.0.1:${port}/app?v=1&q=2026-Q2&x=IT&h=0.3&fail=0&cut=GB>FR`);
+  await page.waitForSelector(".ledger tbody tr", { timeout: 30_000 });
+  const row = await page.locator(".ledger tbody tr", { hasText: "United Kingdom" }).first().innerText();
+  assert.ok(row.includes(percent(gb(cut).reverberating)), row);
+  assert.match(await page.locator(".stamp").innerText(), /CUT GB→FR/i);
+  await page.goto(`http://127.0.0.1:${port}/app?h=2&h=0.5&zoom=1`);
+  const alert = await page.locator(".instrument > .refusal").innerText();
+  assert.match(alert, /zoom is not a setting/);
+  assert.match(alert, /h is given 2 times/);
+  await page.close();
+});
+
+test("every attack on /judges is blocked by the engine, and nothing is written", { skip }, async () => {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  await page.goto(`http://127.0.0.1:${server.address().port}/judges`);
+  await page.waitForSelector(".truth-ready", { timeout: 30_000 });
+  await page.click("text=Run all eight");
+  await page.waitForSelector(".answer", { timeout: 60_000 });
+  assert.equal(await page.locator(".judges .state-line").innerText(), "8 of 8 blocked as expected");
+  assert.match(await page.locator(".answer").innerText(), /Nodes the write attempt created: 0\./);
+  await page.close();
+});
+
+test("/verify recomputes the recorded answers in the tab, and the story says so", { skip }, async () => {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  await page.goto(`http://127.0.0.1:${server.address().port}/verify`);
+  await page.waitForSelector("text=Recompute them here", { timeout: 30_000 });
+  await page.waitForFunction(() => !document.querySelector(".verify .action")?.disabled, null, { timeout: 30_000 });
+  await page.click("text=Recompute them here");
+  await page.waitForFunction(() => /16 of 16 recomputed here match/.test(document.querySelector(".verify .state-line")?.textContent ?? ""), null, { timeout: 120_000 });
+  await page.click("text=Story");
+  await page.waitForSelector(".colophon", { timeout: 30_000 });
+  assert.match(await page.locator(".colophon-block").nth(2).innerText(), /16 of 16 recorded Python answers recomputed in this tab and matched/);
+  await page.close();
+});

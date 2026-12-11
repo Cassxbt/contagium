@@ -1,6 +1,7 @@
 // A static server for the browser tests. Requests under /stall/ never answer; a folder serves its
 // index.html.
 
+import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { extname, normalize, resolve, sep } from "node:path";
@@ -19,9 +20,13 @@ export function serve(root) {
     const path = resolve(base, `.${normalize(pathname.endsWith("/") ? `${pathname}index.html` : pathname)}`);
     if (path !== base && !path.startsWith(base + sep)) return response.writeHead(403).end();
     try {
-      const body = await readFile(path);
+      // a page route such as /app has no file of its own: the site's index.html serves it
+      const body = await readFile(path).catch((error) => {
+        if (extname(path) || !existsSync(resolve(base, "index.html"))) throw error;
+        return readFile(resolve(base, "index.html"));
+      });
       response.writeHead(200, {
-        "Content-Type": TYPES[extname(path)] ?? "application/octet-stream",
+        "Content-Type": TYPES[extname(path)] ?? (extname(path) ? "application/octet-stream" : "text/html"),
         "Cache-Control": "no-store",
       });
       response.end(body);

@@ -12,7 +12,7 @@ import { build } from "esbuild";
 import { chromium } from "playwright-core";
 
 import { serve } from "./browser/serve.mjs";
-import { differences } from "./compare.mjs";
+import { differences } from "../src/compare.js";
 
 const web = new URL("../", import.meta.url);
 const CHROME =

@@ -178,6 +178,13 @@ test("the graph counts what this tab has loaded and what the archive holds", asy
   const after = graph.counts();
   assert.deepEqual(after.relationships, { ...others, CLAIM: store.claims_latest });
   assert.deepEqual(after.claims_loaded, ["2026-Q2"]);
+  assert.deepEqual(graph.files(), {
+    extract_sha256: manifest.extract_sha256,
+    files: [
+      { name: "graph.json", sha256: hash(file("graph.json")) },
+      { name: "claims/2026-Q2.json", sha256: hash(file("claims/2026-Q2.json")) },
+    ],
+  });
 });
 
 test("a graph file without its claim counts stops the engine at open", async () => {

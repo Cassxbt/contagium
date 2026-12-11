@@ -1412,3 +1412,131 @@ a {
     grid-template-columns: 1fr;
   }
 }
+
+/* Judges and verify */
+
+.judges .lede,
+.verify .lede {
+  max-width: 46em;
+}
+
+.judges-section,
+.verify-section {
+  margin-top: 44px;
+  padding-top: 18px;
+  border-top: 1px solid var(--rule);
+}
+
+.section-title {
+  margin: 0 0 14px;
+  font: 700 26px/1.1 var(--display);
+}
+
+.verify-section h3 {
+  margin: 18px 0 8px;
+  font: 600 12px/1 var(--text);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+
+.rubric td:nth-child(2) {
+  text-align: right;
+}
+
+.rubric td,
+.attacks td,
+.recompute td,
+.verify .ledger td {
+  text-align: left;
+}
+
+.tour {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 8px;
+}
+
+.tour li {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.tour-n {
+  font: 700 22px/1 var(--display);
+  color: var(--vermilion);
+}
+
+.attacks caption {
+  margin-top: 10px;
+}
+
+.attacks tr[data-status="blocked"] .attack-status,
+.recompute tr[data-status="match"] td:nth-child(3) {
+  color: #2f6b3a;
+  font-weight: 700;
+}
+
+.attacks tr[data-status="unexpected"] .attack-status,
+.attacks tr[data-status="interrupted"] .attack-status,
+.recompute tr[data-status="differs"] td:nth-child(3),
+.recompute tr[data-status="interrupted"] td:nth-child(3) {
+  color: var(--vermilion);
+  font-weight: 700;
+}
+
+.attack-detail {
+  max-width: 420px;
+  overflow-wrap: anywhere;
+}
+
+.provenance {
+  font-size: 13px;
+}
+
+.hash {
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.recompute code {
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.model {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 32px;
+}
+
+.model-context {
+  padding: 16px 18px;
+  border: 1px solid var(--rule);
+}
+
+.model-context:last-child {
+  background: var(--paper-2);
+}
+
+.quote {
+  margin: 0;
+  padding: 14px 18px;
+  border-left: 2px solid var(--vermilion);
+  background: var(--paper-2);
+  font-size: 15px;
+  line-height: 1.6;
+  max-width: 60em;
+}
+
+@media (max-width: 980px) {
+  .model {
+    grid-template-columns: 1fr;
+  }
+}

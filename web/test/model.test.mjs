@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { bn, opening, percent, pickTarget, points, secondhand, share, signedBn } from "../app/model.ts";
+import { bn, opening, percent, pickTarget, plain, points, secondhand, share, signedBn } from "../app/model.ts";
 
 const system = (code, first_round, reverberating) => ({ code, first_round, single_pass: first_round, reverberating });
 const scenario = (systems, extra = {}) => ({
@@ -80,4 +80,10 @@ test("a failed epicenter is said to fail, not to take a haircut", () => {
     opening({ scenario: failed, names, target: "FR", route: null, ifCut: null }).lead,
     /^Hypothetical: banks in the United States fail, and a 50% haircut applies to other claims on the United States\./,
   );
+});
+
+test("a refusal's message is shown once beside its code", () => {
+  const refusal = { refusal: "UNREPORTED_CAPITAL", message: "UNREPORTED_CAPITAL: JP's banking system cannot be failed in 2026-Q2" };
+  assert.equal(plain(refusal), "JP's banking system cannot be failed in 2026-Q2");
+  assert.equal(plain({ message: "shock is a haircut between 0 and 1" }), "shock is a haircut between 0 and 1");
 });

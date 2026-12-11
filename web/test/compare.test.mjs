@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { exactSum, pyRound, spectralRadius } from "../src/engine.js";
-import { differences } from "./compare.mjs";
+import { differences } from "../src/compare.js";
 
 const wanted = { rounds: 3, loss: 289796.9, codes: ["GB", "FR"], coverage: { complete: false }, note: "x" };
 

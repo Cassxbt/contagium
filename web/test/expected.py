@@ -6,6 +6,7 @@ store. Writes web/test/expected.json; `--gate` adds the broad sweep run before t
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import random
@@ -16,6 +17,8 @@ from contagium import STORE, results
 from contagium.engine import CORE_EXPOSURES, ChannelRefused, Engine
 
 OUT = Path(__file__).with_name("expected.json")
+# A small set the /verify page recomputes in the reader's tab: one of each kind of answer and refusal.
+VERIFY_OUT = Path(__file__).parents[1] / "public" / "verify.json"
 LATEST = "2026-Q2"
 
 
@@ -173,6 +176,26 @@ def gate_cases(engine: Engine) -> list[list]:
     return cases
 
 
+VERIFY = [
+    ["scenario", LATEST, "IT", 0.3, None, False],
+    ["scenario", LATEST, "IT", 0.3, None, True],
+    ["scenario", LATEST, "it", 0.3, [["gb", "fr"]], False],
+    ["scenario", "2014-Q4", "US", 0.3, None, True],
+    ["scenario", "2019-Q4", "CN", 0.3, None, False],
+    ["chains", LATEST, "IT", 0.3, "GB", None, False, 10],
+    ["chains", "2014-Q4", "US", 0.5, "DE", None, False, 50],
+    ["network", LATEST, "IT", False],
+    ["loops", LATEST, 10],
+    ["stability", None],
+    ["standing", LATEST, "NL"],
+    ["scenario", "2008-Q3", "US", 0.3, None, False],
+    ["scenario", LATEST, "JP", 0.3, None, True],
+    ["chains", LATEST, "IT", 0.3, "JP", None, False, 10],
+    ["scenario", LATEST, "IT", 1.5, None, False],
+    ["scenario", LATEST, "IT", 0.3, [["GB", "ZZ"]], False],
+]
+
+
 def answer(engine: Engine, case: list) -> dict:
     name, *args = case
     call = {
@@ -203,6 +226,15 @@ def main() -> None:
     }
     OUT.write_text(json.dumps({"quick": len(quick), "answers": answers, "sums": sums(), "store": store}, allow_nan=False))
     print(f"{OUT.name}: {len(answers)} cases, {sum('error' in a for a in answers)} refusals or errors")
+    chosen = [next(a for a in answers if a["case"] == case) for case in VERIFY]
+    body = json.dumps(chosen, sort_keys=True, allow_nan=False)
+    VERIFY_OUT.write_text(json.dumps({
+        "fixture": hashlib.sha256(body.encode()).hexdigest(),
+        "extract_sha256": engine.provenance()["extract_sha256"],
+        "made_by": "web/test/expected.py, from the Python package",
+        "answers": chosen,
+    }, allow_nan=False))
+    print(f"{VERIFY_OUT.name}: {len(chosen)} cases")
 
 
 if __name__ == "__main__":

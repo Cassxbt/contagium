@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { ENGINE } from "../../src/cypher.js";
 import { RELATE_VERSION, useEngine } from "../engine";
-import { type Pair, opening, percent } from "../model";
+import { type Pair, opening, percent, plain } from "../model";
 import { NetworkFigure, type Scope } from "../Network";
 import { BootLog, Legend, receipt, stamp } from "../Opening";
 import { Console } from "../parts/Console";
@@ -296,10 +296,6 @@ function Result({
     </div>
   );
 }
-
-/** An engine message without the refusal code it starts with, which is shown beside it already. */
-const plain = ({ refusal, message }: { refusal?: string; message: string }) =>
-  refusal && message.startsWith(`${refusal}: `) ? message.slice(refusal.length + 2) : message;
 
 const replaceParam = (name: string, value: string) => {
   const params = new URLSearchParams(location.search);

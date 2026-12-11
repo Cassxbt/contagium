@@ -144,6 +144,15 @@ export class Graph {
     return answer;
   }
 
+  /** The files this graph was built from, each with the digest it was checked against when it loaded. */
+  files() {
+    const names = ["graph.json", ...this.loaded.map((quarter) => `claims/${quarter}.json`)];
+    return {
+      extract_sha256: this.#manifest.extract_sha256,
+      files: names.map((name) => ({ name, sha256: this.#manifest.files[name] })),
+    };
+  }
+
   /**
    * What is in this tab's graph, counted now: claims only for the quarters loaded so far, beside
    * the number of claims in the whole archive.

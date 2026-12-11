@@ -154,3 +154,7 @@ export function opening({ scenario, names, target, route, ifCut }: OpeningInput)
   }
   return { lead, route: sentence };
 }
+
+/** An engine message without the refusal code it starts with, for showing beside that code. */
+export const plain = ({ refusal, message }: { refusal?: string; message: string }): string =>
+  refusal && message.startsWith(`${refusal}: `) ? message.slice(refusal.length + 2) : message;
