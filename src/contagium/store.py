@@ -31,6 +31,45 @@ LATEST_BREAKDOWN = {
     "commitments_usd_m": ("U", "X", "A"),
 }
 BATCH = 5_000
+INDEXES = (
+    "CREATE INDEX jurisdiction_code IF NOT EXISTS FOR (j:Jurisdiction) ON (j.code)",
+    "CREATE INDEX quarter_id IF NOT EXISTS FOR (q:Quarter) ON (q.id)",
+)
+DATASET = "CREATE (d:Dataset) SET d = $source"
+STATEMENTS = {
+    "jurisdictions": """
+UNWIND $rows AS r
+CREATE (:Jurisdiction {code: r.code, name: r.name, reporter: r.reporter})
+""",
+    "quarters": """
+UNWIND $rows AS r
+CREATE (:Quarter {id: r.id, ordinal: r.ordinal, latest: r.latest,
+                  has_breakdown: r.has_breakdown, core_systems: r.core_systems})
+""",
+    "standing": """
+UNWIND $rows AS r
+MATCH (j:Jurisdiction {code: r.code}), (q:Quarter {id: r.quarter})
+CREATE (j)-[:STANDING {quarter: r.quarter, equity_usd_m: r.equity, assets_usd_m: r.assets,
+                       leverage: r.leverage, tier: r.tier, refusal: r.refusal,
+                       foreign_interbank_usd_m: r.foreign_interbank}]->(q)
+""",
+    "exposure": """
+UNWIND $rows AS r
+MATCH (a:Jurisdiction {code: r.a}), (b:Jurisdiction {code: r.b})
+CREATE (a)-[:EXPOSURE {quarter: r.quarter, usd_m: r.usd_m, w: r.w}]->(b)
+""",
+    "missing": """
+UNWIND $rows AS r
+MATCH (a:Jurisdiction {code: r.a}), (b:Jurisdiction {code: r.b})
+CREATE (a)-[:MISSING_INTERBANK {quarter: r.quarter}]->(b)
+""",
+    "claims": """
+UNWIND $rows AS r
+MATCH (a:Jurisdiction {code: r.a}), (b:Jurisdiction {code: r.b})
+CREATE (a)-[c:CLAIM {quarter: r.quarter}]->(b)
+SET c += r.props
+""",
+}
 
 
 def _batches(rows: Iterable[dict], size: int = BATCH) -> Iterator[list[dict]]:
@@ -48,7 +87,8 @@ def _cross_border(pairs: Iterable[tuple[str, str]]) -> Iterator[tuple[str, str]]
     return ((a, b) for a, b in pairs if a != b and is_country(a) and is_country(b))
 
 
-def build(obs: Observations, names: dict[str, str], path: Path, source: dict | None = None) -> dict:
+def plan(obs: Observations, names: dict[str, str]) -> dict[str, list[dict]]:
+    """The rows each build statement receives, keyed by statement name in STATEMENTS order."""
     quarters = sorted(obs.quarters)
     latest = quarters[-1]
 
@@ -122,58 +162,28 @@ def build(obs: Observations, names: dict[str, str], path: Path, source: dict | N
         {"code": c, "name": names.get(c, c), "reporter": c in reporters} for c in sorted(used)
     ]
 
-    db = relate.connect(str(path))
-    db.execute("CREATE INDEX jurisdiction_code IF NOT EXISTS FOR (j:Jurisdiction) ON (j.code)")
-    db.execute("CREATE INDEX quarter_id IF NOT EXISTS FOR (q:Quarter) ON (q.id)")
-    statements = {
-        "jurisdictions": (
-            jurisdictions,
-            """UNWIND $rows AS r
-            CREATE (:Jurisdiction {code: r.code, name: r.name, reporter: r.reporter})""",
-        ),
-        "quarters": (
-            quarter_rows,
-            """UNWIND $rows AS r
-            CREATE (:Quarter {id: r.id, ordinal: r.ordinal, latest: r.latest,
-                has_breakdown: r.has_breakdown, core_systems: r.core_systems})""",
-        ),
-        "standing": (
-            standing,
-            """UNWIND $rows AS r
-            MATCH (j:Jurisdiction {code: r.code}), (q:Quarter {id: r.quarter})
-            CREATE (j)-[:STANDING {quarter: r.quarter, equity_usd_m: r.equity,
-                assets_usd_m: r.assets, leverage: r.leverage, tier: r.tier, refusal: r.refusal,
-                foreign_interbank_usd_m: r.foreign_interbank}]->(q)""",
-        ),
-        "exposure": (
-            exposure,
-            """UNWIND $rows AS r
-            MATCH (a:Jurisdiction {code: r.a}), (b:Jurisdiction {code: r.b})
-            CREATE (a)-[:EXPOSURE {quarter: r.quarter, usd_m: r.usd_m, w: r.w}]->(b)""",
-        ),
-        "missing": (
-            missing,
-            """UNWIND $rows AS r
-            MATCH (a:Jurisdiction {code: r.a}), (b:Jurisdiction {code: r.b})
-            CREATE (a)-[:MISSING_INTERBANK {quarter: r.quarter}]->(b)""",
-        ),
-        "claims": (
-            claims,
-            """UNWIND $rows AS r
-            MATCH (a:Jurisdiction {code: r.a}), (b:Jurisdiction {code: r.b})
-            CREATE (a)-[c:CLAIM {quarter: r.quarter}]->(b)
-            SET c += r.props""",
-        ),
+    return {
+        "jurisdictions": jurisdictions,
+        "quarters": quarter_rows,
+        "standing": standing,
+        "exposure": exposure,
+        "missing": missing,
+        "claims": claims,
     }
+
+
+def build(obs: Observations, names: dict[str, str], path: Path, source: dict | None = None) -> dict:
+    rows = plan(obs, names)
+    db = relate.connect(str(path))
+    for index in INDEXES:
+        db.execute(index)
     if source:
-        db.execute("CREATE (d:Dataset) SET d = $source", {"source": source})
-    counts = {}
-    for name, (rows, cypher) in statements.items():
-        for chunk in _batches(rows):
+        db.execute(DATASET, {"source": source})
+    for name, cypher in STATEMENTS.items():
+        for chunk in _batches(rows[name]):
             db.execute(cypher, {"rows": chunk})
-        counts[name] = len(rows)
     db.close()
-    return counts
+    return {name: len(rows[name]) for name in STATEMENTS}
 
 
 def build_from_files(extract: Path, names_json: Path, out: Path) -> dict:
