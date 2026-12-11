@@ -4,7 +4,7 @@
 // manifest, and the manifest against the BIS extract this code was generated for, so damaged or
 // mismatched data stops the engine instead of changing its answers.
 
-import { READ_LIMITS, RELEASE, STORE } from "./cypher.js";
+import { ENGINE, READ_LIMITS, RELEASE, STORE } from "./cypher.js";
 
 export class RelateError extends Error {
   name = "RelateError";
@@ -211,9 +211,26 @@ function checkClaims(rows, quarter) {
   }
 }
 
+// Every statement the engine runs passes through `run`, so a tracer set here sees all of them,
+// named after the constant in cypher.js they come from.
+const NAMES = new Map([
+  ...Object.entries(ENGINE).filter(([, cypher]) => typeof cypher === "string").map(([name, cypher]) => [cypher, name]),
+  ...Object.entries(STORE.STATEMENTS).map(([name, cypher]) => [cypher, `build ${name}`]),
+  ...STORE.INDEXES.map((cypher) => [cypher, "build index"]),
+  [STORE.DATASET, "build dataset"],
+]);
+let tracer = null;
+
+/** Call `record(name, ms)` for each statement run until it is called again with null. */
+export function trace(record) {
+  tracer = record;
+}
+
 export function run(db, cypher, params = null, options = undefined) {
   const json = params === null ? null : JSON.stringify(params);
+  const start = tracer ? performance.now() : 0;
   const envelope = JSON.parse(db.execute(cypher, json, options));
+  tracer?.(NAMES.get(cypher) ?? "typed Cypher", performance.now() - start);
   if (envelope.error) throw new RelateError(envelope.error);
   return envelope.rows;
 }

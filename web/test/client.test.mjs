@@ -121,3 +121,13 @@ test("progress reaches the page from the current engine only", async () => {
   workers[1].onmessage({ data: { progress: { step: "graph", ms: 3 } } });
   assert.deepEqual(seen, ["wasm", "graph"]);
 });
+
+test("a traced call returns what the engine ran for it, and a plain call only the answer", async () => {
+  const client = fresh((call) => ({ result: `${call} done`, trace: [{ name: "REVERBERATE", count: 44, ms: 12 }] }));
+  await client.open(settings);
+  assert.equal(await client.call("scenario"), "scenario done");
+  assert.deepEqual(await client.traced("scenario"), {
+    result: "scenario done",
+    trace: [{ name: "REVERBERATE", count: 44, ms: 12 }],
+  });
+});

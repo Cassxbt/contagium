@@ -5,7 +5,7 @@ import init, { RelateDb } from "@relate/relate-wasm";
 import { isWasmTrap } from "@relate/relate-wasm/trap.js";
 
 import { ChannelRefused, Engine, InputError, chains, loops, network, scenario, stability, standing } from "./engine.js";
-import { Graph } from "./graph.js";
+import { Graph, trace } from "./graph.js";
 
 const answers = { scenario, chains, loops, stability, standing, network };
 let engine;
@@ -41,7 +41,12 @@ function describe(error) {
   return { type, message: String(error?.message ?? error), trapped: isWasmTrap(error) };
 }
 
-self.onmessage = async ({ data: { id, call, args } }) => {
+async function answer(id, call, args) {
+  const ran = new Map();
+  trace((name, ms) => {
+    const seen = ran.get(name) ?? { name, count: 0, ms: 0 };
+    ran.set(name, { name, count: seen.count + 1, ms: seen.ms + ms });
+  });
   try {
     let result;
     if (call === "open") result = await open(...args);
@@ -50,8 +55,16 @@ self.onmessage = async ({ data: { id, call, args } }) => {
     else if (call === "files") result = graph.files();
     else if (call === "exposures") result = engine.exposures();
     else result = await answers[call](engine, ...args);
-    self.postMessage({ id, result });
+    self.postMessage({ id, result, trace: [...ran.values()] });
   } catch (error) {
     self.postMessage({ id, error: describe(error) });
+  } finally {
+    trace(null);
   }
+}
+
+// One request at a time, so what a request's trace records is its own work and nothing else's.
+let queue = Promise.resolve();
+self.onmessage = ({ data: { id, call, args } }) => {
+  queue = queue.then(() => answer(id, call, args));
 };

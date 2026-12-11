@@ -306,3 +306,15 @@ test("a start reports each step as it ends, and the tab counts what it has loade
   assert.equal(exposures.result.length, store.relationships.EXPOSURE);
   assert.deepEqual(Object.keys(exposures.result[0]).sort(), ["a", "b", "quarter", "w"]);
 });
+
+test("a traced answer lists every statement the engine ran, each one of its own", { skip }, async () => {
+  const { result, trace } = await page.evaluate(() => window.engine.traced("scenario", "2026-Q2", "IT", 0.3, null, false));
+  const count = Object.fromEntries(trace.map((t) => [t.name, t.count]));
+  assert.equal(count.REVERBERATE, result.rounds.reverberating, JSON.stringify(trace));
+  for (const name of ["FIRST_ROUND", "SCRATCH_NODES", "SCRATCH_EDGES", "RESULT", "HOLDERS", "MISSING_LINKS"]) {
+    assert.ok(count[name] >= 1, `${name} is not in ${JSON.stringify(trace)}`);
+  }
+  assert.equal(count["typed Cypher"], undefined);
+  const cut = await page.evaluate(() => window.engine.traced("scenario", "2026-Q2", "IT", 0.3, [["GB", "FR"]], false));
+  assert.equal(Object.fromEntries(cut.trace.map((t) => [t.name, t.count])).SEVER, 2);
+});

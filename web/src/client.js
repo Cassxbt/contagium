@@ -83,12 +83,24 @@ export class EngineClient {
   // The request waits among the pending ones from the start, so a cancel, restart or close made
   // before the engine is ready rejects it, and it never reaches an engine it was not made for.
   call(name, ...args) {
+    return this.#request(false, name, args);
+  }
+
+  /**
+   * As `call`, resolving to `{ result, trace }`: each statement the engine ran for it, by name.
+   * @returns {Promise<any>}
+   */
+  traced(name, ...args) {
+    return this.#request(true, name, args);
+  }
+
+  #request(traced, name, args) {
     const worker = this.#worker;
     const ready = this.#ready;
     if (!ready) return Promise.reject(failure("Closed", "the engine is not open"));
     const id = this.#next++;
     return new Promise((resolve, reject) => {
-      this.#pending.set(id, { resolve, reject });
+      this.#pending.set(id, { resolve, reject, traced });
       ready.then(
         () => this.#post(worker, id, name, args),
         (error) => this.#reject(id, error),
@@ -135,12 +147,12 @@ export class EngineClient {
     this.#pending.delete(id);
   }
 
-  #settle({ id, result, error }) {
+  #settle({ id, result, error, trace }) {
     const waiting = this.#pending.get(id);
     if (!waiting) return;
     this.#pending.delete(id);
     if (!error) {
-      waiting.resolve(result);
+      waiting.resolve(waiting.traced ? { result, trace: trace ?? [] } : result);
       return;
     }
     waiting.reject(new EngineError(error));
