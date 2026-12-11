@@ -249,3 +249,24 @@ def test_read_cypher_takes_relates_own_arguments():
     ]
     rows = asyncio.run(read_cypher("RETURN $x AS x", parameters={"x": 7}))["rows"]
     assert rows == [{"x": 7}]
+
+
+@pytest.mark.parametrize(
+    ("args", "message"),
+    [
+        (("IT", True), "shock is a haircut"),
+        (("IT", float("nan")), "shock is a haircut"),
+        (("IT", "0.3"), "shock is a haircut"),
+        (("IT", 0.3, [123]), "ring-fence"),
+        (("IT", 0.3, [{"a": "GB", "b": "FR"}]), "ring-fence"),
+        (("IT", 0.3, [["GB", None]]), "ring-fence"),
+        (("IT", 0.3, "GBFR"), "ring-fence"),
+        ((5, 0.3), "jurisdiction is given by its code"),
+        (("IT", 0.3, None, "yes"), "epicenter_fails"),
+    ],
+)
+def test_malformed_json_is_an_input_error_not_a_crash(args, message):
+    from contagium.mcp_server import run_scenario
+
+    answer = asyncio.run(run_scenario("2026-Q2", *args))
+    assert message in answer["error"]

@@ -7,6 +7,7 @@ database and runs the same Cypher there; severed links and distress never touch 
 
 from __future__ import annotations
 
+import math
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -195,12 +196,12 @@ class Run:
     @property
     def direct_usd_m(self) -> float:
         """Equity lost in the first round by banking systems outside the epicenter."""
-        return float((self.h0 * self.equity)[self._foreign].sum())
+        return math.fsum((self.h0 * self.equity)[self._foreign])
 
     @property
     def total_usd_m(self) -> float:
         """Equity-weighted distress of systems outside the epicenter, first round included."""
-        return float((self.h * self.equity)[self._foreign].sum())
+        return math.fsum((self.h * self.equity)[self._foreign])
 
     def of(self, code: str) -> tuple[float, float]:
         i = self.codes.index(code)
@@ -216,12 +217,38 @@ def _matrix(codes: list[str], edges: list[dict]) -> np.ndarray:
     return w
 
 
-def _pairs(sever: list | None) -> list[tuple[str, str]]:
+# Inputs arrive as JSON from the MCP server and the browser, so each is checked for its JSON type
+# here, and both engines refuse the same inputs with the same words. A wrong type is a ValueError
+# like any other bad input: the CLI and MCP server report those, and a TypeError would escape.
+
+
+def _code(value: object) -> str:
+    if not isinstance(value, str):
+        raise ValueError("a jurisdiction is given by its code, such as 'GB'")  # noqa: TRY004
+    return value.upper()
+
+
+def _check_shock(shock: object) -> None:
+    if isinstance(shock, bool) or not isinstance(shock, int | float) or not 0.0 < shock <= 1.0:
+        raise ValueError("shock is a haircut between 0 and 1")
+
+
+def _check_fails(fails: object) -> None:
+    if not isinstance(fails, bool):
+        raise ValueError("epicenter_fails is true or false")  # noqa: TRY004
+
+
+def _pairs(sever: object) -> list[tuple[str, str]]:
+    malformed = ValueError("a ring-fence is a list of [creditor, debtor] pairs of codes")
+    if sever is not None and not isinstance(sever, list | tuple):
+        raise malformed
     pairs: list[tuple[str, str]] = []
     for pair in sever or []:
-        if isinstance(pair, str) or len(pair) != 2:
-            raise ValueError(f"a ring-fence is [creditor, debtor], got {pair!r}")
-        link = (str(pair[0]).upper(), str(pair[1]).upper())
+        if not isinstance(pair, list | tuple) or len(pair) != 2:
+            raise malformed
+        if not all(isinstance(code, str) for code in pair):
+            raise malformed
+        link = (pair[0].upper(), pair[1].upper())
         if link not in pairs:
             pairs.append(link)
     return pairs
@@ -343,8 +370,8 @@ class Engine:
         fails: bool,
     ) -> Iterator[tuple[relate.Connection, dict, np.ndarray]]:
         """One quarter's core exposure graph in memory, seeded with first-round distress."""
-        if not 0.0 < shock <= 1.0:
-            raise ValueError("shock is a haircut between 0 and 1")
+        _check_shock(shock)
+        _check_fails(fails)
         self._require_core(quarter)
         standing = self.standing(quarter, epicenter)
         if standing is None:
@@ -369,7 +396,8 @@ class Engine:
                 raise ValueError(f"no exposure from {pair[0]} to {pair[1]} in {quarter}")
         w = _matrix(codes, [e for e in edges if (e["a"], e["b"]) not in sever])
         rho = spectral_radius(w)
-        if rho >= 1.0:
+        # written so that a radius that is not a number is refused too
+        if not rho < 1.0:
             raise ChannelRefused(
                 Refusal.UNSTABLE_CHANNEL, f"spectral radius {rho:.3f} in {quarter}"
             )
@@ -401,7 +429,7 @@ class Engine:
     ) -> Run:
         if variant not in VARIANTS:
             raise ValueError(f"variant must be one of {VARIANTS}")
-        epicenter, sever = epicenter.upper(), _pairs(sever)
+        epicenter, sever = _code(epicenter), _pairs(sever)
         with self._scenario(quarter, epicenter, shock, sever, epicenter_fails) as (db, coverage, w):
             rounds = 1
             for _ in range(MAX_ROUNDS):
@@ -460,7 +488,7 @@ class Engine:
     ) -> dict:
         """Simple routes from the target to the epicenter, strongest first, epicenter avoided,
         with the scenario's coverage."""
-        epicenter, target = epicenter.upper(), target.upper()
+        epicenter, target = _code(epicenter), _code(target)
         _check_limit(limit)
         if target == epicenter:
             raise ValueError("the target must differ from the epicenter")
@@ -519,5 +547,5 @@ class Engine:
 
     def standing(self, quarter: str, code: str) -> dict | None:
         self._quarter(quarter)
-        rows = self._query(STANDING, {"q": quarter, "code": code.upper()})
+        rows = self._query(STANDING, {"q": quarter, "code": _code(code)})
         return rows[0] if rows else None
