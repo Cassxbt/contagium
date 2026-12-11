@@ -14,3 +14,5 @@ web/dist/
 cache/
 .DS_Store
 data/contagium.rl
+web/public/data/
+web/test/expected.json

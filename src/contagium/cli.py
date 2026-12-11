@@ -63,6 +63,19 @@ def build(_: argparse.Namespace) -> None:
     print(f"{STORE}: " + ", ".join(f"{n:,} {name}" for name, n in counts.items()))
 
 
+def export_web(_: argparse.Namespace) -> None:
+    from contagium.observations import Observations
+    from contagium.web import CYPHER_MODULE, cypher_module, export
+    from contagium.web import DATA as OUT
+
+    source = json.loads((DATA / "SOURCE.json").read_text())
+    obs = Observations.load(DATA / "bis_cbs_extract.csv.gz")
+    names = json.loads((DATA / "names.json").read_text())
+    written = export(obs, names, source)
+    CYPHER_MODULE.write_text(cypher_module())
+    print(f"{OUT}: graph.json and {written['quarters']} quarters of claims")
+
+
 def run(args: argparse.Namespace) -> dict:
     result = results.scenario(
         Engine(STORE), args.quarter, args.epicenter, args.shock, args.sever, args.fails
@@ -178,6 +191,9 @@ def _parser() -> argparse.ArgumentParser:
     commands.add_parser("build", help="build data/contagium.rl from the extract").set_defaults(
         handler=build
     )
+    commands.add_parser(
+        "export-web", help="write the browser's graph data and Cypher from this package"
+    ).set_defaults(handler=export_web)
     commands.add_parser("mcp", help="serve the store read-only over MCP (stdio)").set_defaults(
         handler=serve
     )
