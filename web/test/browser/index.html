@@ -1,0 +1,24 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Contagium engine test page</title>
+<script type="module">
+  import { EngineClient } from "/src/client.js";
+
+  // The longest wait between ticks of a 10 ms timer: how long the page went without responding.
+  let last = performance.now();
+  window.stall = 0;
+  setInterval(() => {
+    const now = performance.now();
+    window.stall = Math.max(window.stall, now - last);
+    last = now;
+  }, 10);
+  window.engine = new EngineClient("/test/browser/dist/worker.js");
+  window.ask = async (name, ...args) => {
+    try {
+      return { result: await window.engine.call(name, ...args) };
+    } catch (error) {
+      return { error: { type: error.type, refusal: error.refusal, message: error.message, trapped: error.trapped } };
+    }
+  };
+  window.ready = true;
+</script>

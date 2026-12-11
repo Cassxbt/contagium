@@ -10,33 +10,15 @@ import init, { RelateDb } from "@relate/relate-wasm";
 
 import { ChannelRefused, Engine, InputError, chains, loops, scenario, stability, standing } from "../src/engine.js";
 import { Graph } from "../src/graph.js";
+import { differences } from "./compare.mjs";
 
 const web = new URL("../", import.meta.url);
 const read = async (name) => JSON.parse(readFileSync(new URL(`public/data/${name}`, web), "utf8"));
-const expected = JSON.parse(readFileSync(new URL("test/expected.json", web), "utf8"));
+const { answers: expected } = JSON.parse(readFileSync(new URL("test/expected.json", web), "utf8"));
 const calls = { scenario, chains, loops, stability, standing };
 
 await init({ module_or_path: readFileSync(new URL("node_modules/@relate/relate-wasm/relate_bg.wasm", web)) });
 const engine = new Engine(await Graph.open(RelateDb, read), RelateDb);
-
-function differences(actual, wanted, path = "$", out = []) {
-  if (typeof wanted === "number" && typeof actual === "number") {
-    const tolerance = Math.max(1e-9 * Math.abs(wanted), 1e-12);
-    if (Math.abs(actual - wanted) > tolerance) out.push(`${path}: ${actual} != ${wanted}`);
-  } else if (Array.isArray(wanted)) {
-    if (!Array.isArray(actual) || actual.length !== wanted.length) {
-      out.push(`${path}: length ${actual?.length} != ${wanted.length}`);
-    } else {
-      wanted.forEach((item, i) => differences(actual[i], item, `${path}[${i}]`, out));
-    }
-  } else if (wanted !== null && typeof wanted === "object") {
-    const keys = new Set([...Object.keys(wanted), ...Object.keys(actual ?? {})]);
-    for (const key of keys) differences(actual?.[key], wanted[key], `${path}.${key}`, out);
-  } else if (actual !== wanted) {
-    out.push(`${path}: ${JSON.stringify(actual)} != ${JSON.stringify(wanted)}`);
-  }
-  return out;
-}
 
 async function answer([name, ...args]) {
   try {

@@ -109,9 +109,10 @@ def answer(engine: Engine, case: list) -> dict:
 
 def main() -> None:
     engine = Engine(STORE)
-    cases = quick_cases() + (gate_cases(engine) if "--gate" in sys.argv else [])
+    quick = quick_cases()
+    cases = quick + (gate_cases(engine) if "--gate" in sys.argv else [])
     answers = [answer(engine, case) for case in cases]
-    OUT.write_text(json.dumps(answers, allow_nan=False))
+    OUT.write_text(json.dumps({"quick": len(quick), "answers": answers}, allow_nan=False))
     print(f"{OUT.name}: {len(answers)} cases, {sum('error' in a for a in answers)} refusals or errors")
 
 
