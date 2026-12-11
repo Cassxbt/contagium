@@ -36,7 +36,11 @@ class Observations:
     def balance(self, quarter: str, position: str) -> dict[str, float]:
         """Reporter-level balance-sheet totals: K is capital/equity, F is total assets."""
         rows = self.slice(quarter, ("F", position, "A"))
-        return {rep: v for (rep, cp), v in rows.items() if cp == ALL_COUNTRIES and v > 0}
+        return {
+            rep: v
+            for (rep, cp), v in rows.items()
+            if cp == ALL_COUNTRIES and v > 0 and is_country(rep)
+        }
 
     def reporters(self, quarter: str) -> set[str]:
         return {
