@@ -107,3 +107,17 @@ test("cancel after close leaves the engine closed", async () => {
   assert.equal(workers.length, 1);
   assert.deepEqual(await outcome(client.call("standing", "2026-Q2", "IT")), { type: "Closed" });
 });
+
+test("progress reaches the page from the current engine only", async () => {
+  const client = fresh();
+  const seen = [];
+  client.onprogress = (progress) => seen.push(progress.step);
+  const opening = client.open(settings);
+  workers[0].onmessage({ data: { progress: { step: "wasm", ms: 1 } } });
+  await opening;
+  const replaced = workers[0];
+  await client.open(settings);
+  replaced.onmessage({ data: { progress: { step: "from the old engine", ms: 2 } } });
+  workers[1].onmessage({ data: { progress: { step: "graph", ms: 3 } } });
+  assert.deepEqual(seen, ["wasm", "graph"]);
+});

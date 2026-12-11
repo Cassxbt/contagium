@@ -21,7 +21,7 @@ const CHROME =
     "Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing";
 const STATEMENT_MS = 3_000;
 const RUNAWAY = "MATCH (a:Jurisdiction), (b:Jurisdiction), (c:Jurisdiction), (d:Jurisdiction) RETURN count(*)";
-const { quick, answers } = JSON.parse(readFileSync(new URL("test/expected.json", web), "utf8"));
+const { quick, answers, store } = JSON.parse(readFileSync(new URL("test/expected.json", web), "utf8"));
 const cases = process.env.GATE ? answers : answers.slice(0, quick);
 const skip = existsSync(CHROME) ? false : `no Chrome for Testing at ${CHROME}`;
 
@@ -281,4 +281,25 @@ test("damaged data stops the engine with an integrity error, and a retry recover
     return answer.first_round_loss_usd_m;
   });
   assert.equal(recovered, 289796.9);
+});
+
+test("a start reports each step as it ends, and the tab counts what it has loaded", { skip }, async () => {
+  const { steps, counts } = await withClient(async () => {
+    const client = new EngineClient("/test/browser/dist/worker.js");
+    const steps = [];
+    client.onprogress = (progress) => steps.push(progress);
+    await client.open(settings);
+    const counts = await client.call("counts");
+    client.close();
+    return { steps, counts };
+  });
+  assert.deepEqual(steps.map((s) => s.step), ["wasm", "graph", "claims"]);
+  assert.ok(steps.every((s, i) => s.ms > 0 && (i === 0 || s.ms >= steps[i - 1].ms)), JSON.stringify(steps));
+  assert.equal(steps[1].relationships.CLAIM, undefined);
+  assert.equal(steps[2].quarter, "2026-Q2");
+  assert.deepEqual(counts, steps[2].counts);
+  assert.deepEqual(counts.nodes, store.nodes);
+  assert.deepEqual(counts.relationships, { ...store.relationships, CLAIM: store.claims_latest });
+  assert.equal(counts.claims_in_archive, store.relationships.CLAIM);
+  assert.deepEqual(counts.claims_loaded, ["2026-Q2"]);
 });

@@ -24,6 +24,9 @@ export class EngineClient {
   #pending = new Map();
   #next = 0;
 
+  /** Called with each step of a start, `{ step, ms, ... }`, from the engine now starting. */
+  onprogress = null;
+
   constructor(workerUrl) {
     this.#url = workerUrl;
   }
@@ -44,7 +47,10 @@ export class EngineClient {
     const worker = new Worker(this.#url, { type: "module" });
     this.#worker = worker;
     this.#state = "opening";
-    worker.onmessage = ({ data }) => this.#settle(data);
+    worker.onmessage = ({ data }) => {
+      if (!data.progress) this.#settle(data);
+      else if (worker === this.#worker) this.onprogress?.(data.progress);
+    };
     worker.onerror = (event) => {
       event.preventDefault();
       this.#fail(worker, `the engine stopped: ${event.message || "its code did not load"}`);

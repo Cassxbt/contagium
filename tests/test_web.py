@@ -31,6 +31,10 @@ def test_the_export_holds_every_row_the_store_is_built_from(tmp_path):
     assert graph["dataset"] == source and manifest["extract_sha256"] == source["extract_sha256"]
     for name, digest in manifest["files"].items():
         assert hashlib.sha256((tmp_path / name).read_bytes()).hexdigest() == digest
+    # the page states the archive's size without loading it
+    for quarter, count in graph["claims"].items():
+        assert count == len(json.loads((tmp_path / "claims" / f"{quarter}.json").read_text()))
+    assert sum(graph["claims"].values()) == len(planned["claims"])
 
 
 def test_the_exported_data_on_disk_belongs_to_this_extract():

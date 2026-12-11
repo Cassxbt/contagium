@@ -196,7 +196,12 @@ def main() -> None:
     quick = quick_cases()
     cases = quick + (gate_cases(engine) if "--gate" in sys.argv else [])
     answers = [answer(engine, case) for case in cases]
-    OUT.write_text(json.dumps({"quick": len(quick), "answers": answers, "sums": sums()}, allow_nan=False))
+    store = {
+        "nodes": {r["label"]: r["n"] for r in engine._query("MATCH (n) RETURN labels(n)[0] AS label, count(*) AS n", {})},
+        "relationships": {r["type"]: r["n"] for r in engine._query("MATCH ()-[r]->() RETURN type(r) AS type, count(*) AS n", {})},
+        "claims_latest": engine._query("MATCH ()-[c:CLAIM {quarter: $q}]->() RETURN count(c) AS n", {"q": LATEST})[0]["n"],
+    }
+    OUT.write_text(json.dumps({"quick": len(quick), "answers": answers, "sums": sums(), "store": store}, allow_nan=False))
     print(f"{OUT.name}: {len(answers)} cases, {sum('error' in a for a in answers)} refusals or errors")
 
 

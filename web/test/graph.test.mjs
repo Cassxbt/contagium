@@ -18,6 +18,7 @@ await init({ module_or_path: readFileSync(new URL("node_modules/@relate/relate-w
 const file = (name) => new Uint8Array(readFileSync(new URL(`public/data/${name}`, web)));
 const json = (value) => new TextEncoder().encode(JSON.stringify(value));
 const manifest = JSON.parse(new TextDecoder().decode(file("manifest.json")));
+const { store } = JSON.parse(readFileSync(new URL("test/expected.json", web), "utf8"));
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
 
 /** A reader serving the real files, with some replaced; the manifest can be re-hashed to match. */
@@ -163,4 +164,25 @@ test("every quarter can be loaded for an unrestricted query", async () => {
   console.log(`all 86 quarters loaded in ${Math.round(performance.now() - start)} ms`);
   assert.equal(all.claims_complete, true);
   assert.equal(all.rows[0].n, 187_545);
+});
+
+test("the graph counts what this tab has loaded and what the archive holds", async () => {
+  const graph = await Graph.open(RelateDb, reader().read);
+  const before = graph.counts();
+  assert.deepEqual(before.nodes, store.nodes);
+  const { CLAIM, ...others } = store.relationships;
+  assert.deepEqual(before.relationships, others);
+  assert.equal(before.claims_in_archive, CLAIM);
+  assert.deepEqual(before.claims_loaded, []);
+  await graph.claims("2026-Q2");
+  const after = graph.counts();
+  assert.deepEqual(after.relationships, { ...others, CLAIM: store.claims_latest });
+  assert.deepEqual(after.claims_loaded, ["2026-Q2"]);
+});
+
+test("a graph file without its claim counts stops the engine at open", async () => {
+  const graph = JSON.parse(new TextDecoder().decode(file("graph.json")));
+  delete graph.claims["2026-Q2"];
+  const { read } = reader({ "graph.json": json(graph) }, { rehash: true });
+  await assert.rejects(Graph.open(RelateDb, read), IntegrityError);
 });

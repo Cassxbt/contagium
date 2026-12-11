@@ -66,13 +66,15 @@ def cypher_module() -> str:
 
 
 def export(obs: Observations, names: dict[str, str], source: dict, out: Path = DATA) -> dict:
-    """Write graph.json, one claims file per quarter and a manifest of their hashes."""
+    """Write graph.json (with each quarter's claim count), one claims file per quarter and a
+    manifest of their hashes."""
     rows = store.plan(obs, names)
     # every quarter gets a file, so a quarter without claims is explicit, never a missing file
     claims: dict[str, list[dict]] = {quarter["id"]: [] for quarter in rows["quarters"]}
     for row in rows.pop("claims"):
         claims.setdefault(row["quarter"], []).append(row)
-    files = {"graph.json": {"dataset": source, "rows": rows}}
+    counts = {quarter: len(claims[quarter]) for quarter in sorted(claims)}
+    files = {"graph.json": {"dataset": source, "rows": rows, "claims": counts}}
     files.update({f"claims/{quarter}.json": claims[quarter] for quarter in sorted(claims)})
     hashes = {}
     for name, content in files.items():

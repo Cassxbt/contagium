@@ -11,18 +11,25 @@ const answers = { scenario, chains, loops, stability, standing, network };
 let engine;
 let graph;
 
+// Each step of a start is reported as it ends, with the time since the start, so the page's boot
+// log shows what happened rather than a script of what usually does.
 async function open({ wasm, data, statementMs, fetchMs }) {
+  const start = performance.now();
+  const report = (step, detail) => self.postMessage({ progress: { step, ms: performance.now() - start, ...detail } });
   const get = async (url) => {
     const response = await fetch(url, { signal: AbortSignal.timeout(fetchMs) });
     if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`);
     return response;
   };
   await init({ module_or_path: await get(wasm) });
+  report("wasm");
   const read = async (name) => new Uint8Array(await (await get(new URL(name, data))).arrayBuffer());
   graph = await Graph.open(RelateDb, read, { statementMs });
   engine = new Engine(graph, RelateDb);
+  report("graph", graph.counts());
   const latest = engine.latestQuarter();
   await graph.claims(latest);
+  report("claims", { quarter: latest, counts: graph.counts() });
   return { latest, quarters: graph.quarters };
 }
 
@@ -39,6 +46,7 @@ self.onmessage = async ({ data: { id, call, args } }) => {
     let result;
     if (call === "open") result = await open(...args);
     else if (call === "cypher") result = await graph.read(...args);
+    else if (call === "counts") result = graph.counts();
     else result = await answers[call](engine, ...args);
     self.postMessage({ id, result });
   } catch (error) {

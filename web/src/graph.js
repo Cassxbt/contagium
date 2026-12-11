@@ -14,6 +14,9 @@ export class IntegrityError extends Error {
   name = "IntegrityError";
 }
 
+const NODE_COUNTS = "MATCH (n) RETURN labels(n)[0] AS label, count(*) AS n";
+const RELATIONSHIP_COUNTS = "MATCH ()-[r]->() RETURN type(r) AS type, count(*) AS n";
+
 const decoder = new TextDecoder();
 const encoder = new TextEncoder();
 
@@ -28,14 +31,16 @@ export class Graph {
   #manifest;
   #limits;
   #quarters;
+  #archive;
   #loading = new Map();
   #loaded = new Set();
 
-  constructor(db, read, manifest, quarters, limits) {
+  constructor(db, read, manifest, quarters, archive, limits) {
     this.#db = db;
     this.#read = read;
     this.#manifest = manifest;
     this.#quarters = quarters;
+    this.#archive = archive;
     this.#limits = limits;
   }
 
@@ -55,7 +60,11 @@ export class Graph {
     const quarters = graph.rows.quarters.map((quarter) => quarter.id);
     const missing = quarters.filter((quarter) => !manifest.files[`claims/${quarter}.json`]);
     if (missing.length) throw new IntegrityError(`the manifest has no claims for ${missing.join(", ")}`);
-    const store = new Graph(new RelateDb(), read, manifest, quarters, limits);
+    if (!isObject(graph.claims) || !quarters.every((quarter) => Number.isInteger(graph.claims[quarter]))) {
+      throw new IntegrityError("graph.json does not count every quarter's claims");
+    }
+    const archive = quarters.reduce((total, quarter) => total + graph.claims[quarter], 0);
+    const store = new Graph(new RelateDb(), read, manifest, quarters, archive, limits);
     for (const index of STORE.INDEXES) store.query(index);
     store.query(STORE.DATASET, { source: graph.dataset });
     for (const [name, cypher] of Object.entries(STORE.STATEMENTS)) {
@@ -133,6 +142,20 @@ export class Graph {
       throw new RelateError("result is over 1 MB; aggregate or return fewer columns");
     }
     return answer;
+  }
+
+  /**
+   * What is in this tab's graph, counted now: claims only for the quarters loaded so far, beside
+   * the number of claims in the whole archive.
+   */
+  counts() {
+    const tally = (rows, key) => Object.fromEntries(rows.map((row) => [row[key], row.n]));
+    return {
+      nodes: tally(this.query(NODE_COUNTS), "label"),
+      relationships: tally(this.query(RELATIONSHIP_COUNTS), "type"),
+      claims_loaded: this.loaded,
+      claims_in_archive: this.#archive,
+    };
   }
 
   query(cypher, params = null) {
