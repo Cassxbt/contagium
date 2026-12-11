@@ -86,9 +86,10 @@ button {
   text-decoration: none;
 }
 
-.masthead nav a[aria-disabled="true"] {
-  color: var(--ink-2);
-  cursor: not-allowed;
+.masthead nav a[aria-current="page"] {
+  text-decoration: underline;
+  text-decoration-color: var(--vermilion);
+  text-underline-offset: 6px;
 }
 
 .opening {
@@ -521,7 +522,7 @@ dd {
   padding-left: 18px;
 }
 
-.colophon {
+.footer {
   display: flex;
   justify-content: space-between;
   gap: 24px;
@@ -545,7 +546,7 @@ dd {
     padding: 24px 20px;
   }
   .truth,
-  .colophon {
+  .footer {
     padding-left: 20px;
     padding-right: 20px;
   }
@@ -554,13 +555,461 @@ dd {
     gap: 10px 20px;
     padding: 16px 20px;
   }
-  .colophon {
+  .footer {
     flex-direction: column;
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  * {
-    transition: none !important;
+
+
+/* The story: one anchored network, copy that takes turns with it, a stage that changes place. */
+
+.story {
+  position: relative;
+  background: var(--paper);
+  transition: background-color 700ms var(--ease), color 700ms var(--ease);
+}
+
+.story.stage-board {
+  background: var(--paper-2);
+}
+
+.story.stage-night {
+  background: var(--night);
+  color: var(--paper);
+}
+
+.story-stage {
+  --figure: min(58vw, 900px, calc((100vh - 150px) * 1.447));
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow: hidden;
+}
+
+/* The network is the one object on stage. It keeps its size and glides to whichever side the copy
+   is not on; only its position moves, never what it shows. */
+.story-figure {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: var(--figure);
+  transform: translate(var(--x), -50%);
+  transition: transform 900ms var(--ease);
+}
+
+.story-figure-right {
+  --x: calc(100vw - var(--figure) - 96px);
+}
+
+.story-figure-left {
+  --x: 40px;
+}
+
+.story-copy {
+  position: absolute;
+  top: 50%;
+  width: min(calc(100vw - var(--figure) - 200px), 460px);
+  transform: translateY(-50%);
+}
+
+.story-copy .chapter {
+  animation: copy-in 520ms var(--ease) both;
+}
+
+.story-copy-left {
+  left: 40px;
+}
+
+.story-copy-right {
+  right: 96px;
+}
+
+@keyframes copy-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
   }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.story-tracks {
+  margin-top: -100vh;
+  pointer-events: none;
+}
+
+.story-track {
+  height: 85vh;
+}
+
+.story-track:last-child {
+  height: 100vh;
+}
+
+.chapter .eyebrow {
+  margin-bottom: 14px;
+}
+
+.display-chapter {
+  font-size: clamp(36px, 3.4vw, 54px);
+}
+
+.chapter-body {
+  margin-top: 18px;
+  font-size: 15.5px;
+  line-height: 1.55;
+}
+
+.chapter-body p {
+  margin: 0 0 12px;
+}
+
+.aside {
+  font-size: 13.5px;
+  color: var(--ink-2);
+}
+
+.stage-night .aside,
+.stage-night .network-caption {
+  color: #c9b9ab;
+}
+
+.stage-night .node-body {
+  fill: var(--night);
+  stroke: var(--paper);
+}
+
+.stage-night .node-loss {
+  fill: #e0603f;
+}
+
+.stage-night .node-direct {
+  stroke: var(--paper);
+}
+
+.stage-night .node-code {
+  fill: var(--paper);
+}
+
+.stage-night .node-figure {
+  fill: #ee7a5a;
+}
+
+.stage-night .origin rect {
+  fill: var(--night);
+  stroke: #e0603f;
+}
+
+.stage-night .origin text,
+.stage-night .eyebrow {
+  fill: #ee7a5a;
+  color: #ee7a5a;
+}
+
+.ladder {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 8px 18px;
+  margin: 16px 0;
+  font: 500 13px/1.4 var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.ladder dt,
+.ladder dd {
+  opacity: 0.55;
+  transition: opacity 300ms var(--ease), color 300ms var(--ease);
+}
+
+.ladder dd {
+  margin: 0;
+}
+
+.view-direct .ladder [data-view="direct"],
+.view-single .ladder [data-view="single"],
+.view-propagated .ladder [data-view="propagated"] {
+  opacity: 1;
+  color: #ee7a5a;
+}
+
+.segmented-night {
+  margin-top: 8px;
+  border-color: #8a7668;
+}
+
+.stage-night .segmented button[aria-pressed="true"] {
+  background: var(--paper);
+  color: var(--night);
+}
+
+.routes {
+  margin: 12px 0;
+  padding: 0;
+  list-style: none;
+  font: 500 12.5px/1.4 var(--mono);
+}
+
+.routes li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.routes li:first-child {
+  color: var(--vermilion);
+}
+
+.routes-score {
+  font-variant-numeric: tabular-nums;
+}
+
+.diff {
+  width: 100%;
+  margin: 12px 0;
+  border-collapse: collapse;
+  font: 500 12.5px/1.4 var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.diff caption {
+  text-align: left;
+  font: 600 11px/1 var(--text);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+  padding-bottom: 8px;
+}
+
+.diff th,
+.diff td {
+  padding: 5px 6px 5px 0;
+  border-bottom: 1px solid var(--rule);
+  text-align: right;
+}
+
+.diff th[scope="row"],
+.diff thead th:first-child {
+  text-align: left;
+  font-weight: 500;
+}
+
+.diff thead th {
+  font-weight: 500;
+  color: var(--ink-2);
+}
+
+.refusals-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0;
+}
+
+.quiet {
+  display: inline-block;
+  border: 1px solid var(--ink-2);
+  background: none;
+  border-radius: 999px;
+  padding: 8px 16px;
+  font-size: 13.5px;
+  color: var(--ink);
+  text-decoration: none;
+  cursor: pointer;
+  transition: border-color 200ms var(--ease);
+}
+
+.quiet:hover {
+  border-color: var(--ink);
+}
+
+.answer {
+  margin: 0;
+  padding: 10px 12px;
+  border-left: 2px solid var(--ink);
+  background: var(--paper-2);
+  font: 500 13px/1.5 var(--mono);
+}
+
+.story-figure .dock {
+  margin-top: 8px;
+}
+
+.story-figure .dock ul {
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+}
+
+.rail {
+  position: absolute;
+  right: 22px;
+  top: 50%;
+  transform: translateY(-50%);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 18px;
+}
+
+.rail button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  background: none;
+  padding: 0;
+  font: 500 11px var(--mono);
+  color: inherit;
+  opacity: 0.45;
+  cursor: pointer;
+  transition: opacity 300ms var(--ease);
+}
+
+.rail button::after {
+  content: "";
+  order: -1;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.rail button[aria-current="step"] {
+  opacity: 1;
+  color: var(--vermilion);
+}
+
+.stage-night .rail button[aria-current="step"] {
+  color: #ee7a5a;
+}
+
+.rail-label {
+  position: absolute;
+  right: 18px;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 200ms var(--ease);
+}
+
+.rail button:hover .rail-label,
+.rail button:focus-visible .rail-label {
+  opacity: 1;
+}
+
+.link-active {
+  cursor: pointer;
+}
+
+.link-active:hover {
+  stroke: var(--vermilion);
+  stroke-opacity: 0.9;
+}
+
+.link-unknown {
+  fill: none;
+  stroke: var(--ink-2);
+  stroke-width: 1;
+  stroke-dasharray: 3 4;
+}
+
+.story-stacked .chapter-block {
+  padding: 48px 20px;
+}
+
+.colophon {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0;
+  max-width: 1480px;
+  margin: 0 auto;
+  padding: 72px 40px 56px;
+}
+
+.colophon-block {
+  padding: 0 28px;
+  border-left: 1px solid var(--ink-2);
+}
+
+.colophon-block h2 {
+  margin: 0 0 10px;
+  font: 600 12px/1 var(--text);
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--vermilion);
+}
+
+.colophon-block p {
+  margin: 0 0 10px;
+  font-size: 14px;
+}
+
+.colophon-block dl {
+  grid-template-columns: max-content 1fr;
+}
+
+.colophon-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  margin-top: 40px;
+}
+
+.colophon-actions .action {
+  text-decoration: none;
+}
+
+.page {
+  max-width: 1480px;
+  margin: 0 auto;
+  padding: 40px;
+  min-height: 60vh;
+}
+
+@media (max-width: 980px) {
+  .colophon {
+    grid-template-columns: 1fr;
+    gap: 24px;
+    padding: 48px 20px;
+  }
+  .page {
+    padding: 24px 20px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+a {
+  color: inherit;
+  text-decoration-color: var(--vermilion);
+  text-underline-offset: 4px;
+}
+
+.dock-compact ul {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.dock-compact li {
+  padding: 4px 6px;
+  font-size: 11.5px;
+}
+
+.dock-compact .dock-name {
+  display: none;
+}
+
+.dock-compact code {
+  font-size: 9.5px;
 }

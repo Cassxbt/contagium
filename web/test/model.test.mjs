@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { bn, opening, percent, pickTarget, points, secondhand, signedBn } from "../app/model.ts";
+import { bn, opening, percent, pickTarget, points, secondhand, share, signedBn } from "../app/model.ts";
 
 const system = (code, first_round, reverberating) => ({ code, first_round, single_pass: first_round, reverberating });
 const scenario = (systems, extra = {}) => ({
@@ -38,6 +38,9 @@ test("figures are shown as the engine rounded them", () => {
   assert.equal(percent(0.01873), "1.9%");
   assert.equal(percent(0.2553), "25.5%");
   assert.equal(percent(0.07008), "7.0%");
+  assert.equal(share(0.0004748842476521812), "0.05%");
+  assert.equal(share(0.06931), "6.9%");
+  assert.equal(share(0), "0.0%");
   assert.equal(bn(731045.2), "$731.0 bn");
   assert.equal(bn(289796.9), "$289.8 bn");
   assert.equal(signedBn(535345.9 - 731045.2), "−$195.7 bn");

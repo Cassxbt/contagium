@@ -106,6 +106,9 @@ export function pickTarget(scenario: Pick<Scenario, "systems">): string | null {
 }
 
 export const percent = (share: number): string => `${(share * 100).toFixed(1)}%`;
+/** A share too small for one decimal still reads as not zero: 0.0475% is "0.05%", never "0.0%". */
+export const share = (value: number): string =>
+  value > 0 && value < 0.0005 ? `${(value * 100).toFixed(2)}%` : percent(value);
 export const bn = (usdM: number): string => `$${(usdM / 1000).toFixed(1)} bn`;
 export const signedBn = (usdM: number): string => `${usdM < 0 ? "−" : "+"}${bn(Math.abs(usdM))}`;
 export const points = (share: number): string => `${share >= 0 ? "+" : "−"}${Math.abs(share * 100).toFixed(1)} pp`;

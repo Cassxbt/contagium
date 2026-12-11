@@ -2,11 +2,11 @@
 // equity; the filled area is the share of it lost; the thin ring marks the direct share. Italy, as
 // the source of the shock, is a separate mark. Every drawn line is a row the engine returned.
 
-import type { Snapshot } from "./useContagium";
-import { bn, percent } from "./model";
+import type { Snapshot } from "./snapshot";
+import { type Pair, type Scenario, bn, percent } from "./model";
 
-export type View = "direct" | "propagated";
-export type Scope = "focused" | "full";
+export type View = "direct" | "single" | "propagated";
+export type Scope = "focused" | "full" | "nodes" | "gaps";
 
 const WIDTH = 680;
 const HEIGHT = 470;
@@ -48,10 +48,17 @@ interface Props {
   snapshot: Snapshot;
   view: View;
   scope: Scope;
+  /** The answer to draw, when not the snapshot's own: a chapter can show the cut before the reader makes it. */
+  scenario?: Scenario;
+  /** Clicking a drawn link asks for it to be removed or restored. */
+  onLink?: (link: Pair) => void;
 }
 
-export function NetworkFigure({ snapshot, view, scope }: Props) {
-  const { network, scenario, route, names } = snapshot;
+const shareOf = (view: View, result: { first_round: number; single_pass: number; reverberating: number } | undefined) =>
+  !result ? 0 : view === "direct" ? result.first_round : view === "single" ? result.single_pass : result.reverberating;
+
+export function NetworkFigure({ snapshot, view, scope, scenario = snapshot.scenario, onLink }: Props) {
+  const { network, route, names } = snapshot;
   const results = new Map(scenario.systems.map((s) => [s.code, s]));
   const equity = network.systems.map((s) => s.equity_usd_m);
   const largest = Math.max(...equity);
@@ -66,7 +73,7 @@ export function NetworkFigure({ snapshot, view, scope }: Props) {
   const largestLink = Math.max(...network.links.map((l) => l.usd_m), 1);
 
   // The route as loss flows along it: from the shock origin back to the target.
-  const legs = route
+  const legs = route && (scope === "focused" || scope === "full")
     ? route.chain
         .slice(0, -1)
         .map((creditor, i) => ({ creditor, debtor: route.chain[i + 1], seed: i === route.chain.length - 2 }))
@@ -89,13 +96,29 @@ export function NetworkFigure({ snapshot, view, scope }: Props) {
             const b = nodes.get(link.debtor)!;
             const { d } = arc(a.at, b.at, a.r, b.r);
             const cut = severed.has(`${link.creditor}>${link.debtor}`);
+            const name = `${names[link.creditor] ?? link.creditor} banks' claims on ${names[link.debtor] ?? link.debtor} banks: ${bn(link.usd_m)}`;
             return (
               <path
                 key={`${link.creditor}>${link.debtor}`}
                 d={d}
-                className={cut ? "link link-cut" : "link"}
+                className={`${cut ? "link link-cut" : "link"}${onLink ? " link-active" : ""}`}
                 strokeWidth={0.4 + 2.6 * Math.sqrt(link.usd_m / largestLink)}
-              />
+                onClick={onLink ? () => onLink([link.creditor, link.debtor]) : undefined}
+              >
+                <title>{onLink ? `${name}. Click to ${cut ? "restore" : "remove"} it.` : name}</title>
+              </path>
+            );
+          })}
+
+        {scope === "gaps" &&
+          network.unpublished_links.map(([creditor, debtor]) => {
+            const a = nodes.get(creditor);
+            const b = nodes.get(debtor);
+            if (!a || !b) return null;
+            return (
+              <path key={`${creditor}>${debtor}`} d={arc(a.at, b.at, a.r, b.r).d} className="link link-unknown">
+                <title>{`${names[creditor] ?? creditor} on ${names[debtor] ?? debtor}: not published, so unknown, not zero`}</title>
+              </path>
             );
           })}
 
@@ -132,7 +155,7 @@ export function NetworkFigure({ snapshot, view, scope }: Props) {
         {[...nodes.values()].map((node) => {
           const result = results.get(node.code);
           const direct = result?.first_round ?? 0;
-          const lost = view === "direct" ? direct : (result?.reverberating ?? 0);
+          const lost = shareOf(view, result);
           const focus = node.code === snapshot.target;
           const dim = scope === "focused" && shown.size > 0 && !shown.has(node.code);
           const [x, y] = node.at;
@@ -140,27 +163,32 @@ export function NetworkFigure({ snapshot, view, scope }: Props) {
             <g key={node.code} className={`node${focus ? " node-focus" : ""}${dim ? " node-dim" : ""}`} transform={`translate(${x},${y})`}>
               <circle r={node.r} className="node-body" />
               {lost > 0 && <circle r={node.r * Math.sqrt(lost)} className="node-loss" />}
-              {view === "propagated" && direct > 0 && <circle r={node.r * Math.sqrt(direct)} className="node-direct" />}
+              {view !== "direct" && direct > 0 && <circle r={node.r * Math.sqrt(direct)} className="node-direct" />}
               <text x={node.r + 4} y={4} className="node-code">{node.code}</text>
               {focus && result && (
                 <text x={0} y={-node.r - 9} textAnchor="middle" className="node-figure">
-                  {view === "direct" ? percent(direct) : `${percent(direct)} → ${percent(result.reverberating)}`}
+                  {view === "direct" ? percent(direct) : `${percent(direct)} → ${percent(lost)}`}
                 </text>
               )}
               <title>
                 {`${node.name}: equity ${bn(node.equity_usd_m)}; loses ${percent(direct)} directly` +
-                  (result ? `, ${percent(result.reverberating)} after propagation` : "")}
+                  (result ? `, ${percent(result.single_pass)} after one pass, ${percent(result.reverberating)} reverberating` : "")}
               </title>
             </g>
           );
         })}
       </svg>
       <figcaption id="network-caption" className="network-caption">
-        {scope === "focused"
-          ? `Focused view: the strongest route into ${snapshot.target ?? "—"}. The calculation uses all ${network.links.length} links.`
-          : `All ${network.links.length} interbank links among the ${network.systems.length} modelled systems, each curving to its right from creditor to debtor.`}{" "}
+        {
+          {
+            focused: `Focused view: the strongest route into ${snapshot.target ?? "—"}. The calculation uses all ${network.links.length} links.`,
+            full: `All ${network.links.length} interbank links among the ${network.systems.length} modelled systems, each curving to its right from creditor to debtor.`,
+            nodes: `The ${network.systems.length} modelled systems; the calculation runs over ${network.links.length} interbank links between them.`,
+            gaps: `Dashed: the ${network.unpublished_links.length} links between modelled systems that no one published. Unknown, not zero.`,
+          }[scope]
+        }{" "}
         Circle area is equity{clamped ? " (the smallest are enlarged to stay visible)" : ""}; the filled area is the share lost
-        {view === "propagated" ? "; the thin ring marks the direct share." : "."}
+        {view !== "direct" ? "; the thin ring marks the direct share." : "."}
       </figcaption>
     </figure>
   );

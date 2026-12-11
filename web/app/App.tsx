@@ -1,40 +1,50 @@
-import { RELATE_VERSION } from "./engine";
-import { Opening } from "./Opening";
-import { type Inputs, useContagium } from "./useContagium";
+import { type ReactNode } from "react";
 
-const OPENING: Inputs = { quarter: null, epicenter: "IT", shock: 0.3, fails: false, cuts: [] };
+import { EngineProvider, RELATE_VERSION, useEngine } from "./engine";
+import { Instrument } from "./pages/Instrument";
+import { Judges } from "./pages/Judges";
+import { Landing } from "./pages/Landing";
+import { Verify } from "./pages/Verify";
+import { Link, useLocation } from "./router";
+
 const count = new Intl.NumberFormat("en-US");
 
-export function App() {
-  const { boot, shown, pending, failure, request } = useContagium(OPENING);
-  const state = boot.state === "failed" ? "FAILED" : boot.state === "booting" ? "BOOTING" : "LIVE";
-  const claims = boot.counts;
+const PAGES: { path: string; label: string }[] = [
+  { path: "/", label: "Story" },
+  { path: "/app", label: "Instrument" },
+  { path: "/judges", label: "Judge in 90 s" },
+  { path: "/verify", label: "Verify" },
+];
+
+function Shell({ children }: { children: ReactNode }) {
+  const { boot, counts } = useEngine();
+  const path = useLocation().split("?")[0];
+  const state = { booting: "BOOTING", restarting: "RESTARTING", failed: "FAILED", ready: "LIVE" }[boot.state];
 
   return (
     <>
       <p className="truth" role="status">
-        <span className={`truth-state truth-${state.toLowerCase()}`}>{state}</span>
-        {` Computed in this tab by Relate (WASM) · BIS CBS ${shown?.scenario.quarter ?? "—"} · model output, not a forecast`}
+        <span className={`truth-state truth-${boot.state}`}>{state}</span>
+        {` Computed in this tab by Relate (WASM) · BIS CBS ${boot.latest ?? "—"} · model output, not a forecast`}
       </p>
       <header className="masthead">
-        <a className="wordmark" href="/">
+        <Link className="wordmark" to="/">
           Contagium
-        </a>
+        </Link>
         <nav aria-label="Pages">
-          <a aria-disabled="true" title="Not built yet">
-            Open the instrument →
-          </a>
-          <a aria-disabled="true" title="Not built yet">
-            Judge in 90 s →
-          </a>
+          {PAGES.map(({ path: to, label }) => (
+            <Link key={to} to={to} aria-current={to === path ? "page" : undefined}>
+              {label}
+            </Link>
+          ))}
         </nav>
       </header>
-      <Opening boot={boot} shown={shown} pending={pending} failure={failure} request={request} />
-      <footer className="colophon">
+      {children}
+      <footer className="footer">
         <p className="proof">
-          {claims
-            ? `${count.format(claims.relationships.CLAIM ?? 0)} claims loaded in this tab · ` +
-              `${count.format(claims.claims_in_archive)} in the archive`
+          {counts
+            ? `${count.format(counts.relationships.CLAIM ?? 0)} claims loaded in this tab · ` +
+              `${count.format(counts.claims_in_archive)} in the archive`
             : "—"}
         </p>
         <p>
@@ -43,5 +53,31 @@ export function App() {
         </p>
       </footer>
     </>
+  );
+}
+
+function Page() {
+  const path = useLocation().split("?")[0].replace(/\/$/, "") || "/";
+  if (path === "/app") return <Instrument />;
+  if (path === "/judges") return <Judges />;
+  if (path === "/verify") return <Verify />;
+  if (path === "/") return <Landing />;
+  return (
+    <main className="page">
+      <h1 className="display">Not here.</h1>
+      <p className="lede">
+        There is no page at {path}. <Link to="/">Back to the story</Link>.
+      </p>
+    </main>
+  );
+}
+
+export function App() {
+  return (
+    <EngineProvider>
+      <Shell>
+        <Page />
+      </Shell>
+    </EngineProvider>
   );
 }

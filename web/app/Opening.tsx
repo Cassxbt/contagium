@@ -4,21 +4,21 @@
 import { useState } from "react";
 
 import { ENGINE } from "../src/cypher.js";
-import { RELATE_VERSION } from "./engine";
+import { type Boot, RELATE_VERSION, useEngine } from "./engine";
 import { NetworkFigure, type Scope, type View } from "./Network";
-import { bn, opening, percent, points, signedBn, the } from "./model";
-import type { Boot, Inputs, Snapshot } from "./useContagium";
+import { bn, opening, percent, points, share, signedBn, the } from "./model";
+import type { Inputs, Snapshot } from "./snapshot";
 
 const DASH = "—";
 
-function stamp({ quarter, epicenter, shock, fails, cuts }: Inputs, resolved?: string) {
+export function stamp({ quarter, epicenter, shock, fails, cuts }: Inputs, resolved?: string) {
   const parts = [resolved ?? quarter ?? "latest quarter", epicenter, `${Math.round(shock * 1000) / 10}% haircut`];
   if (fails) parts.push(`${epicenter} banks fail`);
   parts.push(cuts.length ? `cut ${cuts.map(([a, b]) => `${a}→${b}`).join(", ")}` : "no cuts");
   return parts.join(" · ");
 }
 
-function receipt(snapshot: Snapshot) {
+export function receipt(snapshot: Snapshot) {
   const { scenario, inputs } = snapshot;
   const command = [
     "contagium run",
@@ -33,14 +33,14 @@ function receipt(snapshot: Snapshot) {
 }
 
 interface Props {
-  boot: Boot;
   shown: Snapshot | null;
   pending: Inputs | null;
   failure: { inputs: Inputs; failure: { type: string; message: string } } | null;
   request: (inputs: Inputs) => void;
 }
 
-export function Opening({ boot, shown, pending, failure, request }: Props) {
+export function Opening({ shown, pending, failure, request }: Props) {
+  const { boot } = useEngine();
   const [view, setView] = useState<View>("propagated");
   const [scope, setScope] = useState<Scope>("focused");
   const words = shown
@@ -155,7 +155,7 @@ export function Opening({ boot, shown, pending, failure, request }: Props) {
   );
 }
 
-function Legend() {
+export function Legend() {
   return (
     <ul className="legend">
       <li>
@@ -171,11 +171,11 @@ function Legend() {
   );
 }
 
-function Dock({ snapshot }: { snapshot: Snapshot }) {
+export function Dock({ snapshot, compact = false }: { snapshot: Snapshot; compact?: boolean }) {
   const held = snapshot.baseline.coverage.excluded_holders;
   if (!held.length) return null;
   return (
-    <section className="dock" aria-label="Outside the model">
+    <section className={compact ? "dock dock-compact" : "dock"} aria-label="Outside the model">
       <h2 className="dock-title">Outside the model</h2>
       <ul>
         {held.map((holder) => (
@@ -184,7 +184,7 @@ function Dock({ snapshot }: { snapshot: Snapshot }) {
             <span className="dock-name">{snapshot.names[holder.code] ?? holder.code}</span>
             <code>{holder.refusal}</code>
             {holder.direct_share_not_propagated !== null && (
-              <span className="dock-direct">{`direct ${percent(holder.direct_share_not_propagated)}, not propagated`}</span>
+              <span className="dock-direct">{`direct ${share(holder.direct_share_not_propagated)}, not propagated`}</span>
             )}
           </li>
         ))}
@@ -193,7 +193,7 @@ function Dock({ snapshot }: { snapshot: Snapshot }) {
   );
 }
 
-function BootLog({ boot }: { boot: Boot }) {
+export function BootLog({ boot }: { boot: Boot }) {
   const line = (step: Boot["steps"][number]) => {
     const ms = `${Math.round(step.ms)} ms`;
     if (step.step === "wasm") return `Relate WASM ready · ${ms}`;
