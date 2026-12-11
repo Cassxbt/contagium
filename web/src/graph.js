@@ -1,43 +1,66 @@
 // The Contagium graph rebuilt inside Relate's WebAssembly engine, from the same statements and rows
 // the Python build executes. Claims are loaded one quarter at a time, the first time a quarter is
-// asked for, so a page opens without fetching all 86 quarters.
+// asked for, so a page opens without fetching all 86 quarters. Every file is checked against the
+// manifest, and the manifest against the BIS extract this code was generated for, so damaged or
+// mismatched data stops the engine instead of changing its answers.
 
-import { STORE } from "./cypher.js";
+import { READ_LIMITS, RELEASE, STORE } from "./cypher.js";
 
-export class RelateError extends Error {}
+export class RelateError extends Error {
+  name = "RelateError";
+}
+
+export class IntegrityError extends Error {
+  name = "IntegrityError";
+}
+
+const decoder = new TextDecoder();
+
+async function sha256(bytes) {
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+  return Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
 
 export class Graph {
   #db;
   #read;
+  #manifest;
   #limits;
   #quarters;
   #loading = new Map();
   #loaded = new Set();
 
-  constructor(db, read, quarters, limits) {
+  constructor(db, read, manifest, quarters, limits) {
     this.#db = db;
     this.#read = read;
-    this.#quarters = new Set(quarters);
+    this.#manifest = manifest;
+    this.#quarters = quarters;
     this.#limits = limits;
   }
 
   /**
-   * Build the graph without claims. `read(name)` returns a parsed JSON data file.
+   * Build the graph without claims. `read(name)` returns a data file's bytes.
    * `limits.statementMs` ends any later statement, here or in a scenario, that runs too long.
    */
   static async open(RelateDb, read, limits = {}) {
-    const [graph, manifest] = await Promise.all([read("graph.json"), read("manifest.json")]);
-    const db = new RelateDb();
-    const quarters = Object.keys(manifest.files)
-      .filter((name) => name.startsWith("claims/"))
-      .map((name) => name.slice("claims/".length, -".json".length));
-    const store = new Graph(db, read, quarters, limits);
+    const manifest = JSON.parse(decoder.decode(await read("manifest.json")));
+    if (manifest?.extract_sha256 !== RELEASE.extract_sha256 || typeof manifest.files !== "object") {
+      throw new IntegrityError("the data was built from a different BIS extract than this page expects");
+    }
+    const graph = await verified(read, manifest, "graph.json");
+    if (graph?.dataset?.extract_sha256 !== RELEASE.extract_sha256) {
+      throw new IntegrityError("graph.json names a different BIS extract than its manifest");
+    }
+    const quarters = graph.rows.quarters.map((quarter) => quarter.id);
+    const missing = quarters.filter((quarter) => !manifest.files[`claims/${quarter}.json`]);
+    if (missing.length) throw new IntegrityError(`the manifest has no claims for ${missing.join(", ")}`);
+    const store = new Graph(new RelateDb(), read, manifest, quarters, limits);
     for (const index of STORE.INDEXES) store.query(index);
-    if (graph.dataset) store.query(STORE.DATASET, { source: graph.dataset });
+    store.query(STORE.DATASET, { source: graph.dataset });
     for (const [name, cypher] of Object.entries(STORE.STATEMENTS)) {
       if (name !== "claims") store.#insert(cypher, graph.rows[name]);
     }
-    store.limit(db);
+    store.limit(store.#db);
     return store;
   }
 
@@ -47,14 +70,14 @@ export class Graph {
     return db;
   }
 
-  /** One statement the engine refuses to let write, for queries a person types. */
-  read(cypher, params = null) {
-    return run(this.#db, cypher, params, { readOnly: true });
+  /** Every quarter in the graph, oldest first. */
+  get quarters() {
+    return [...this.#quarters];
   }
 
   /** Quarters whose claims are in the graph, not merely on their way. */
   get loaded() {
-    return [...this.#loaded];
+    return this.#quarters.filter((quarter) => this.#loaded.has(quarter));
   }
 
   /**
@@ -63,9 +86,10 @@ export class Graph {
    * the statement limit is lifted while it loads: the data is ours and its size is known.
    */
   claims(quarter) {
-    if (!this.#quarters.has(quarter)) return Promise.resolve();
+    if (!this.#quarters.includes(quarter)) return Promise.resolve();
     if (!this.#loading.has(quarter)) {
-      const loaded = this.#read(`claims/${quarter}.json`).then((rows) => {
+      const loaded = verified(this.#read, this.#manifest, `claims/${quarter}.json`).then((rows) => {
+        checkClaims(rows, quarter);
         this.#db.setStatementTimeout(0);
         this.#db.begin();
         try {
@@ -85,6 +109,31 @@ export class Graph {
     return this.#loading.get(quarter);
   }
 
+  /**
+   * Cypher a person typed, refused if it would write. Claims exist only for loaded quarters, so the
+   * statement names the quarters it needs, or "all", and the answer says which were loaded. Rows
+   * and size are capped as in the Python console.
+   */
+  async read(cypher, params = null, quarters = []) {
+    const scope = quarters === "all" ? this.#quarters : quarters;
+    if (!Array.isArray(scope)) throw new RelateError('quarters is a list of quarters, or "all"');
+    const unknown = scope.filter((quarter) => !this.#quarters.includes(quarter));
+    if (unknown.length) throw new RelateError(`no BIS quarter ${unknown.join(", ")} in the store`);
+    for (const quarter of scope) await this.claims(quarter);
+    const rows = run(this.#db, cypher, params, { readOnly: true });
+    const loaded = this.loaded;
+    const answer = {
+      rows: rows.slice(0, READ_LIMITS.MAX_ROWS),
+      truncated: rows.length > READ_LIMITS.MAX_ROWS,
+      claims_loaded: loaded,
+      claims_complete: loaded.length === this.#quarters.length,
+    };
+    if (JSON.stringify(answer).length > READ_LIMITS.MAX_BYTES) {
+      throw new RelateError("result is over 1 MB; aggregate or return fewer columns");
+    }
+    return answer;
+  }
+
   query(cypher, params = null) {
     return run(this.#db, cypher, params);
   }
@@ -93,6 +142,29 @@ export class Graph {
     for (let i = 0; i < rows.length; i += STORE.BATCH) {
       this.query(cypher, { rows: rows.slice(i, i + STORE.BATCH) });
     }
+  }
+}
+
+async function verified(read, manifest, name) {
+  const expected = manifest.files[name];
+  if (!expected) throw new IntegrityError(`${name} is not in the manifest`);
+  const bytes = await read(name);
+  if ((await sha256(bytes)) !== expected) {
+    throw new IntegrityError(`${name} does not match its manifest; reload the page`);
+  }
+  return JSON.parse(decoder.decode(bytes));
+}
+
+function checkClaims(rows, quarter) {
+  const valid = (row) =>
+    typeof row?.a === "string" &&
+    typeof row.b === "string" &&
+    row.quarter === quarter &&
+    typeof row.props === "object" &&
+    row.props !== null &&
+    !Array.isArray(row.props);
+  if (!Array.isArray(rows) || !rows.every(valid)) {
+    throw new IntegrityError(`claims/${quarter}.json is not a list of ${quarter} claims`);
   }
 }
 

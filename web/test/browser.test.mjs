@@ -146,9 +146,105 @@ test("the page can cancel a running statement and keep working", { skip }, async
   assert.ok((await ask("scenario", "2026-Q2", "IT", 0.3, null, false)).result);
 });
 
-test("Cypher typed by a person cannot write", { skip }, async () => {
+test("Cypher typed by a person cannot write, and reads the quarters it names", { skip }, async () => {
   const answer = await ask("cypher", "CREATE (:Evil) RETURN 1");
   assert.match(answer.error?.message ?? "", /read access mode|not allowed/i);
-  const count = await ask("cypher", "MATCH (e:Evil) RETURN count(e) AS n");
-  assert.deepEqual(count.result, [{ n: 0 }]);
+  const evil = await ask("cypher", "MATCH (e:Evil) RETURN count(e) AS n");
+  assert.deepEqual(evil.result.rows, [{ n: 0 }]);
+  const count = "MATCH ()-[c:CLAIM {quarter: $q}]->() RETURN count(c) AS n";
+  const before = (await ask("cypher", count, { q: "2010-Q2" })).result;
+  assert.deepEqual([before.rows[0].n, before.claims_loaded.includes("2010-Q2")], [0, false]);
+  const after = (await ask("cypher", count, { q: "2010-Q2" }, ["2010-Q2"])).result;
+  assert.deepEqual([after.rows[0].n > 0, after.claims_loaded.includes("2010-Q2")], [true, true]);
+});
+
+/** Run `body` in the page with a fresh engine client; returns what it returns. */
+const withClient = (body, arg) =>
+  page.evaluate(
+    async ([source, value]) => {
+      const settings = {
+        wasm: "/node_modules/@relate/relate-wasm/relate_bg.wasm",
+        data: `${location.origin}/public/data/`,
+      };
+      const settle = (promise) =>
+        promise.then(
+          (result) => ({ result }),
+          (error) => ({ error: { type: error.type, message: error.message } }),
+        );
+      const run = new Function("EngineClient", "settings", "settle", "value", `return (${source})()`);
+      return run(window.EngineClient, settings, settle, value);
+    },
+    [body.toString(), arg],
+  );
+
+test("every request settles when the engine cannot start", { skip }, async () => {
+  const missing = await withClient(async () => {
+    const client = new EngineClient("/test/browser/dist/missing.js");
+    const start = performance.now();
+    const opened = await settle(client.open(settings));
+    const called = await settle(client.call("loops", null, 5));
+    return { opened, called, ms: performance.now() - start, state: client.state };
+  });
+  assert.equal(missing.opened.error?.type, "EngineFailed");
+  assert.equal(missing.called.error?.type, "EngineFailed");
+  assert.equal(missing.state, "failed");
+  assert.ok(missing.ms < 5_000, `settled after ${missing.ms} ms`);
+  const stalled = await withClient(async () => {
+    const client = new EngineClient("/test/browser/dist/worker.js");
+    const start = performance.now();
+    const opened = await settle(client.open({ ...settings, data: `${location.origin}/stall/`, fetchMs: 1_000 }));
+    return { opened, ms: performance.now() - start };
+  });
+  assert.match(stalled.opened.error?.message ?? "", /timed out|abort/i);
+  assert.ok(stalled.ms < 5_000, `settled after ${stalled.ms} ms`);
+});
+
+test("close, cancel and a second open settle every waiting request", { skip }, async () => {
+  const outcome = await withClient(async () => {
+    const client = new EngineClient("/test/browser/dist/worker.js");
+    const early = await settle(client.call("loops", null, 5));
+    const cancelEarly = await client.cancel();
+    const first = settle(client.open(settings));
+    const second = settle(client.open(settings));
+    const [firstOpen, secondOpen] = await Promise.all([first, second]);
+    const runaway = "MATCH (a:Jurisdiction), (b:Jurisdiction), (c:Jurisdiction), (d:Jurisdiction) RETURN count(*)";
+    const pending = settle(client.call("cypher", runaway));
+    await new Promise((wait) => setTimeout(wait, 200));
+    client.close();
+    const closed = await pending;
+    const afterClose = await settle(client.call("loops", null, 5));
+    await client.open(settings);
+    const working = await settle(client.call("loops", null, 5));
+    client.close();
+    return { early, cancelEarly, firstOpen, secondOpen, closed, afterClose, working };
+  });
+  assert.equal(outcome.early.error?.type, "Closed");
+  assert.equal(outcome.cancelEarly, undefined);
+  assert.equal(outcome.firstOpen.error?.type, "Restarted");
+  assert.ok(outcome.secondOpen.result?.latest);
+  assert.equal(outcome.closed.error?.type, "Closed");
+  assert.equal(outcome.afterClose.error?.type, "Closed");
+  assert.ok(outcome.working.result?.loops?.length);
+});
+
+test("damaged data stops the engine with an integrity error, and a retry recovers", { skip }, async () => {
+  const route = "**/public/data/claims/2026-Q2.json";
+  await page.route(route, (request) => request.fulfill({ status: 200, contentType: "application/json", body: "[]" }));
+  const damaged = await withClient(async () => {
+    const client = new EngineClient("/test/browser/dist/worker.js");
+    const opened = await settle(client.open(settings));
+    window.retryClient = client;
+    return opened;
+  });
+  await page.unroute(route);
+  assert.equal(damaged.error?.type, "IntegrityError");
+  assert.match(damaged.error.message, /does not match its manifest/);
+  const recovered = await page.evaluate(async () => {
+    const client = window.retryClient;
+    await client.open({ wasm: "/node_modules/@relate/relate-wasm/relate_bg.wasm", data: `${location.origin}/public/data/` });
+    const answer = await client.call("scenario", "2026-Q2", "IT", 0.3, null, false);
+    client.close();
+    return answer.first_round_loss_usd_m;
+  });
+  assert.equal(recovered, 289796.9);
 });

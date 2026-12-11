@@ -11,18 +11,19 @@ const answers = { scenario, chains, loops, stability, standing };
 let engine;
 let graph;
 
-async function open({ wasm, data, statementMs }) {
-  await init({ module_or_path: wasm });
-  const read = async (name) => {
-    const response = await fetch(new URL(name, data));
-    if (!response.ok) throw new Error(`${name}: HTTP ${response.status}`);
-    return response.json();
+async function open({ wasm, data, statementMs, fetchMs }) {
+  const get = async (url) => {
+    const response = await fetch(url, { signal: AbortSignal.timeout(fetchMs) });
+    if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`);
+    return response;
   };
+  await init({ module_or_path: await get(wasm) });
+  const read = async (name) => new Uint8Array(await (await get(new URL(name, data))).arrayBuffer());
   graph = await Graph.open(RelateDb, read, { statementMs });
   engine = new Engine(graph, RelateDb);
   const latest = engine.latestQuarter();
   await graph.claims(latest);
-  return { latest };
+  return { latest, quarters: graph.quarters };
 }
 
 function describe(error) {
@@ -37,8 +38,7 @@ self.onmessage = async ({ data: { id, call, args } }) => {
   try {
     let result;
     if (call === "open") result = await open(...args);
-    else if (call === "cypher") result = graph.read(...args);
-    else if (call === "loaded") result = graph.loaded;
+    else if (call === "cypher") result = await graph.read(...args);
     else result = await answers[call](engine, ...args);
     self.postMessage({ id, result });
   } catch (error) {

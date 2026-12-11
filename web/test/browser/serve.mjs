@@ -1,4 +1,4 @@
-// A static server for the browser tests, rooted at web/.
+// A static server for the browser tests, rooted at web/. Requests under /stall/ never answer.
 
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
@@ -12,6 +12,7 @@ const TYPES = {
 export function serve(root) {
   const base = resolve(root);
   const server = createServer(async (request, response) => {
+    if (request.url.startsWith("/stall/")) return;
     const path = resolve(base, `.${normalize(decodeURIComponent(new URL(request.url, "http://x").pathname))}`);
     if (path !== base && !path.startsWith(base + sep)) return response.writeHead(403).end();
     try {

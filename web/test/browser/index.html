@@ -12,6 +12,7 @@
     window.stall = Math.max(window.stall, now - last);
     last = now;
   }, 10);
+  window.EngineClient = EngineClient;
   window.engine = new EngineClient("/test/browser/dist/worker.js");
   window.ask = async (name, ...args) => {
     try {
