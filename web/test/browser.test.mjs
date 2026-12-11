@@ -86,9 +86,22 @@ test(`real Chrome gives Python's answers on ${cases.length} cases`, { skip }, as
 test("the timing targets hold", { skip }, async () => {
   timing.scenarioMs = (await timed("scenario", "2026-Q2", "IT", 0.3, null, false)).ms;
   timing.chainsMs = (await timed("chains", "2026-Q2", "IT", 0.3, "GB", null, false, 10)).ms;
-  const unloaded = (await timed("scenario", "2017-Q3", "IT", 0.3, null, false)).ms;
-  const loaded = (await timed("scenario", "2017-Q3", "IT", 0.3, null, false)).ms;
+  // on a fresh engine, so the quarter cannot have been loaded by the cases run before
+  const { unloaded, loaded } = await withClient(async () => {
+    const client = new EngineClient("/test/browser/dist/worker.js");
+    await client.open(settings);
+    const time = async () => {
+      const start = performance.now();
+      await client.call("scenario", "2017-Q3", "IT", 0.3, null, false);
+      return performance.now() - start;
+    };
+    const first = await time();
+    const second = await time();
+    client.close();
+    return { unloaded: first, loaded: second };
+  });
   timing.quarterSwitchMs = unloaded - loaded;
+  assert.ok(timing.quarterSwitchMs > 0, `loading a quarter measured ${timing.quarterSwitchMs} ms`);
   assert.ok(timing.readyMs <= 4_000, `ready after ${timing.readyMs} ms`);
   assert.ok(timing.scenarioMs <= 1_500, `scenario took ${timing.scenarioMs} ms`);
   assert.ok(timing.chainsMs <= 1_500, `chains took ${timing.chainsMs} ms`);
