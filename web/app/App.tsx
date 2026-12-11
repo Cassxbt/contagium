@@ -1,4 +1,4 @@
-import { type ReactNode } from "react";
+import { type ReactNode, useEffect } from "react";
 
 import { EngineProvider, RELATE_VERSION, useEngine } from "./engine";
 import { Instrument } from "./pages/Instrument";
@@ -16,17 +16,46 @@ const PAGES: { path: string; label: string }[] = [
   { path: "/verify", label: "Verify" },
 ];
 
+const TITLES: Record<string, string> = {
+  "/": "Contagium: how far a banking loss travels",
+  "/app": "Instrument · Contagium",
+  "/judges": "Judge it in 90 seconds · Contagium",
+  "/verify": "Check it here · Contagium",
+};
+
 function Shell({ children }: { children: ReactNode }) {
-  const { boot, counts } = useEngine();
+  const { boot, counts, cancel } = useEngine();
   const path = useLocation().split("?")[0];
-  const state = { booting: "BOOTING", restarting: "RESTARTING", failed: "FAILED", ready: "LIVE" }[boot.state];
+  const mismatch = boot.failure?.type === "IntegrityError";
+  const state = mismatch
+    ? "DATA MISMATCH"
+    : { booting: "BOOTING", restarting: "RESTARTING", failed: "FAILED", ready: "LIVE" }[boot.state];
+
+  useEffect(() => {
+    document.title = TITLES[path] ?? "Contagium";
+  }, [path]);
 
   return (
     <>
+      <a className="skip" href="#main">
+        Skip to the content
+      </a>
       <p className="truth" role="status">
         <span className={`truth-state truth-${boot.state}`}>{state}</span>
-        {` Computed in this tab by Relate (WASM) · BIS CBS ${boot.latest ?? "—"} · model output, not a forecast`}
+        {` Computed in this tab with Relate (WASM) from Bank for International Settlements data, ${boot.latest ?? "—"} · a model, not a forecast`}
       </p>
+      {boot.state === "failed" && (
+        <div className="failed" role="alert">
+          <p>
+            {mismatch
+              ? "The data in this tab does not match its manifest, so nothing is computed from it. Reload the page; if it persists, the files on the server have changed."
+              : `The engine did not start: ${boot.failure?.message ?? "unknown error"}.`}
+          </p>
+          <button type="button" className="action" onClick={() => cancel()}>
+            Retry
+          </button>
+        </div>
+      )}
       <header className="masthead">
         <Link className="wordmark" to="/">
           Contagium
@@ -39,7 +68,9 @@ function Shell({ children }: { children: ReactNode }) {
           ))}
         </nav>
       </header>
-      {children}
+      <div id="main" tabIndex={-1}>
+        {children}
+      </div>
       <footer className="footer">
         <p className="proof">
           {counts

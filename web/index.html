@@ -3,12 +3,18 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Contagium: secondhand exposure in cross-border banking</title>
+    <title>Contagium: how far a banking loss travels</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <meta name="description" content="A hypothetical banking shock, computed by Relate in your browser from BIS consolidated banking statistics." />
+    <meta name="description" content="Write off a share of what foreign banks are owed by one country and watch the loss pass between banking systems, computed by Relate in your browser from Bank for International Settlements data." />
+    <meta name="theme-color" content="#f3ecdf" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Contagium: how far a banking loss travels" />
+    <meta property="og:description" content="A hypothetical banking shock, computed by Relate in your browser from public BIS data. Every figure carries the Python command that reproduces it." />
+    <meta name="twitter:card" content="summary" />
   </head>
   <body>
     <div id="root"></div>
+    <noscript>Contagium computes every figure in your browser with Relate compiled to WebAssembly, so it needs JavaScript.</noscript>
     <script type="module" src="/app/main.tsx"></script>
   </body>
 </html>

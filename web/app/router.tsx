@@ -16,11 +16,16 @@ function subscribe(onChange: () => void) {
 /** The current path and query, re-rendering on every navigation. */
 export const useLocation = () => useSyncExternalStore(subscribe, () => location.pathname + location.search);
 
+/** Go to a path and query. Only a new page starts at the top and takes focus; a new query keeps the reader where they are. */
 export function navigate(to: string, { replace = false } = {}) {
   if (to === location.pathname + location.search) return;
+  const page = new URL(to, location.origin).pathname !== location.pathname;
   history[replace ? "replaceState" : "pushState"](null, "", to);
   dispatchEvent(new Event(CHANGE));
-  if (!replace) scrollTo(0, 0);
+  if (page) {
+    scrollTo(0, 0);
+    requestAnimationFrame(() => document.getElementById("main")?.focus({ preventScroll: true }));
+  }
 }
 
 export function Link({ to, ...rest }: { to: string } & AnchorHTMLAttributes<HTMLAnchorElement>) {
