@@ -53,7 +53,7 @@ export function parse(search: string): { state: State; errors: string[] } {
   const haircut = one("h");
   if (haircut !== null) {
     const value = Number(haircut);
-    if (haircut.trim() !== "" && Number.isFinite(value) && value > 0 && value <= 1) state.inputs.shock = value;
+    if (/^(\d+\.?\d*|\.\d+)$/.test(haircut) && value > 0 && value <= 1) state.inputs.shock = value;
     else errors.push(`h=${haircut} is not a haircut above 0 and at most 1`);
   }
   const fail = one("fail");

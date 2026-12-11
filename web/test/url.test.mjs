@@ -49,3 +49,11 @@ test("codes are read in either case, and a repeated cut counts once", () => {
   const { state } = parse("?x=it&cut=gb>fr,GB>FR&t=gb");
   assert.deepEqual([state.inputs.epicenter, state.inputs.cuts, state.inputs.target], ["IT", [["GB", "FR"]], "GB"]);
 });
+
+test("a haircut is a plain decimal: hex and exponents are refused", () => {
+  for (const h of ["0x1", "1e0", "3e-1", " 0.3", "+0.3", "Infinity"]) {
+    assert.deepEqual(parse(`?h=${encodeURIComponent(h)}`).errors, [`h=${h} is not a haircut above 0 and at most 1`], h);
+  }
+  assert.equal(parse("?h=.5").state.inputs.shock, 0.5);
+  assert.equal(parse("?h=1").state.inputs.shock, 1);
+});
