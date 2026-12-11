@@ -24,7 +24,10 @@ export class EngineClient {
   #pending = new Map();
   #next = 0;
 
-  /** Called with each step of a start, `{ step, ms, ... }`, from the engine now starting. */
+  /**
+   * Called with each step of a start, `{ step, ms, ... }`, from the engine now starting.
+   * @type {((progress: any) => void) | null}
+   */
   onprogress = null;
 
   constructor(workerUrl) {
@@ -40,6 +43,7 @@ export class EngineClient {
    * Start the engine, or restart it: anything still waiting on the previous one is rejected.
    * `wasm` and `data` are URLs; `statementMs` bounds every statement, `fetchMs` every download and
    * `openMs` the whole start.
+   * @returns {Promise<any>}
    */
   open({ wasm, data, statementMs = 10_000, fetchMs = 30_000, openMs = 90_000 }) {
     this.#settings = { wasm, data, statementMs, fetchMs, openMs };

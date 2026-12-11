@@ -1,4 +1,5 @@
-// A static server for the browser tests, rooted at web/. Requests under /stall/ never answer.
+// A static server for the browser tests. Requests under /stall/ never answer; a folder serves its
+// index.html.
 
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
@@ -6,14 +7,16 @@ import { extname, normalize, resolve, sep } from "node:path";
 
 const TYPES = {
   ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript",
-  ".json": "application/json", ".wasm": "application/wasm",
+  ".json": "application/json", ".wasm": "application/wasm", ".css": "text/css",
+  ".svg": "image/svg+xml", ".woff2": "font/woff2",
 };
 
 export function serve(root) {
   const base = resolve(root);
   const server = createServer(async (request, response) => {
     if (request.url.startsWith("/stall/")) return;
-    const path = resolve(base, `.${normalize(decodeURIComponent(new URL(request.url, "http://x").pathname))}`);
+    const pathname = decodeURIComponent(new URL(request.url, "http://x").pathname);
+    const path = resolve(base, `.${normalize(pathname.endsWith("/") ? `${pathname}index.html` : pathname)}`);
     if (path !== base && !path.startsWith(base + sep)) return response.writeHead(403).end();
     try {
       const body = await readFile(path);
