@@ -93,7 +93,7 @@ export class Engine {
     if (rho >= 1) {
       throw new ChannelRefused("UNSTABLE_CHANNEL", `spectral radius ${rho.toFixed(3)} in ${quarter}`);
     }
-    const db = new this.#RelateDb();
+    const db = this.#graph.limit(new this.#RelateDb());
     try {
       run(db, ENGINE.SCRATCH_NODES, { rows: seed });
       run(db, ENGINE.SCRATCH_EDGES, { rows: edges });
