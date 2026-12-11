@@ -33,6 +33,14 @@ export const READINGS = {
   DISTRESS_NOTE: "distress is the share of a system's equity lost",
 };
 
+export const READ_LIMITS = {
+  MAX_ROWS: 200,
+  MAX_BYTES: 1000000,
+};
+
+// The extract this code was generated for; the browser refuses data built from another.
+export const RELEASE = { extract_sha256: "aedc9970cf68e3b56235e85636a7e0c75a4f7c8665945752925977216486bca7" };
+
 export const STORE = {
   INDEXES: ["CREATE INDEX jurisdiction_code IF NOT EXISTS FOR (j:Jurisdiction) ON (j.code)", "CREATE INDEX quarter_id IF NOT EXISTS FOR (q:Quarter) ON (q.id)"],
   DATASET: "CREATE (d:Dataset) SET d = $source",

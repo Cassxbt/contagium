@@ -3,6 +3,8 @@
 import hashlib
 import json
 
+import pytest
+
 from contagium import DATA, store, web
 from contagium.observations import Observations
 
@@ -29,3 +31,14 @@ def test_the_export_holds_every_row_the_store_is_built_from(tmp_path):
     assert graph["dataset"] == source and manifest["extract_sha256"] == source["extract_sha256"]
     for name, digest in manifest["files"].items():
         assert hashlib.sha256((tmp_path / name).read_bytes()).hexdigest() == digest
+
+
+def test_the_exported_data_on_disk_belongs_to_this_extract():
+    manifest_path = web.DATA / "manifest.json"
+    if not manifest_path.exists():
+        pytest.skip("run `contagium export-web` first")
+    manifest = json.loads(manifest_path.read_text())
+    source = json.loads((DATA / "SOURCE.json").read_text())
+    assert manifest["extract_sha256"] == source["extract_sha256"]
+    for name, digest in manifest["files"].items():
+        assert hashlib.sha256((web.DATA / name).read_bytes()).hexdigest() == digest, name
