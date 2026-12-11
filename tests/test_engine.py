@@ -65,6 +65,48 @@ def test_the_epicenter_sits_outside_the_network_unless_it_fails(store):
     assert failing.of("CC")[1] == pytest.approx(0.4)
 
 
+def test_the_network_is_what_a_scenario_runs_on(store):
+    net = store.network(Q, "XX")
+    assert [s["code"] for s in net["systems"]] == ["AA", "BB", "CC"]
+    assert [s["name"] for s in net["systems"]] == ["Alpha", "Beta", "Gamma"]
+    # the haircut applies to CC's 200; BB's negative claim and AA's absent one leave nothing
+    assert [s["seed_usd_m"] for s in net["systems"]] == [0.0, 0.0, 200.0]
+    assert [s["equity_usd_m"] for s in net["systems"]] == [100.0, 100.0, 100.0]
+    assert [(l["creditor"], l["debtor"], l["usd_m"]) for l in net["links"]] == [
+        ("AA", "BB", 50.0),
+        ("BB", "CC", 50.0),
+        ("CC", "AA", 40.0),
+    ]
+    run = store.run(Q, "XX", 0.3)
+    assert net["unpublished_links"] == run.coverage["missing_interbank_links"]
+    assert [l["w"] for l in net["links"]] == [run.w[0, 1], run.w[1, 2], run.w[2, 0]]
+    failing = store.network(Q, "AA", epicenter_fails=True)
+    assert failing["systems"][0] == {
+        "code": "AA",
+        "name": "Alpha",
+        "equity_usd_m": 100.0,
+        "seed_usd_m": None,
+    }
+    # CC's claims on AA's banks arrive through the link when AA fails, so they leave the seed
+    assert failing["systems"][2]["seed_usd_m"] == 0.0
+    assert "AA" not in [s["code"] for s in store.network(Q, "AA")["systems"]]
+
+
+def test_the_network_refuses_what_a_scenario_refuses(store):
+    with pytest.raises(ChannelRefused) as old:
+        store.network(OLD, "XX")
+    assert old.value.refusal is Refusal.UNREPORTED_CAPITAL
+    with pytest.raises(ChannelRefused):
+        store.network(Q, "NL", epicenter_fails=True)
+    for args, kwargs in (
+        ((Q, "ZZ"), {}),
+        (("2099-Q1", "XX"), {}),
+        ((Q, "XX"), {"epicenter_fails": "yes"}),
+    ):
+        with pytest.raises(ValueError):
+            store.network(*args, **kwargs)
+
+
 def test_refusals(store):
     assert "NL" not in store.run(Q, "XX", 0.3).codes
     assert store.standing(Q, "NL")["refusal"] == "MISSING_INTERBANK_BREAKDOWN"

@@ -61,8 +61,7 @@ export class Engine {
     return rows.length ? rows[0] : null;
   }
 
-  async #scenario(quarter, epicenter, shock, sever, fails, use) {
-    checkShock(shock);
+  #checkEpicenter(quarter, epicenter, fails) {
     checkFails(fails);
     this.#requireCore(quarter);
     const standing = this.standing(quarter, epicenter);
@@ -73,6 +72,40 @@ export class Engine {
         `${epicenter}'s banking system cannot be failed in ${quarter}`,
       );
     }
+  }
+
+  /** What a scenario on this epicenter runs on, for drawing it; see Engine.network in Python. */
+  async network(quarter, epicenter, fails = false) {
+    epicenter = code(epicenter);
+    this.#checkEpicenter(quarter, epicenter, fails);
+    await this.#graph.claims(quarter);
+    // the haircut only scales h0, which is not read here
+    const seed = this.#graph.query(ENGINE.FIRST_ROUND, { q: quarter, x: epicenter, shock: 1.0, fails });
+    const codes = seed.map((r) => r.code);
+    const inNetwork = new Set(codes);
+    const names = new Map(this.#graph.query(ENGINE.NAMES, { codes }).map((r) => [r.code, r.name]));
+    const links = this.#graph
+      .query(ENGINE.CORE_EXPOSURES, { q: quarter })
+      .filter((e) => inNetwork.has(e.a) && inNetwork.has(e.b))
+      .sort((x, y) => (x.a < y.a ? -1 : x.a > y.a ? 1 : x.b < y.b ? -1 : x.b > y.b ? 1 : 0));
+    const missing = this.#graph.query(ENGINE.MISSING_LINKS, { q: quarter, codes });
+    return {
+      epicenter,
+      epicenter_fails: fails,
+      systems: seed.map((r) => ({
+        code: r.code,
+        name: names.get(r.code),
+        equity_usd_m: r.equity,
+        seed_usd_m: r.seed_usd_m,
+      })),
+      links: links.map((e) => ({ creditor: e.a, debtor: e.b, usd_m: e.usd_m, w: e.w })),
+      unpublished_links: missing.map((m) => [m.creditor, m.debtor]),
+    };
+  }
+
+  async #scenario(quarter, epicenter, shock, sever, fails, use) {
+    checkShock(shock);
+    this.#checkEpicenter(quarter, epicenter, fails);
     await this.#graph.claims(quarter);
     const seed = this.#graph.query(ENGINE.FIRST_ROUND, {
       q: quarter, x: epicenter, shock, fails,
@@ -231,6 +264,11 @@ export async function chains(engine, quarter, epicenter, shock, target, sever = 
   quarter = quarterOf(engine, quarter);
   const explained = await engine.explain(quarter, epicenter, shock, target, sever, fails, limit);
   return { quarter, ...explained, reading: READINGS.CHAIN_READING, provenance: engine.provenance() };
+}
+
+export async function network(engine, quarter, epicenter, fails = false) {
+  quarter = quarterOf(engine, quarter);
+  return { quarter, ...(await engine.network(quarter, epicenter, fails)), provenance: engine.provenance() };
 }
 
 export function loops(engine, quarter, limit = 10) {

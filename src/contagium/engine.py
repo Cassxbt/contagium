@@ -41,12 +41,13 @@ WITH i, s, c, coalesce(b.usd_m, c.banks_usd_m, 0.0) AS reported_banks
 WITH i, s, c, CASE WHEN reported_banks < 0.0 THEN 0.0 ELSE reported_banks END AS banks
 WITH i, s, c, banks,
      coalesce(c.usd_m, banks) - CASE WHEN $fails THEN banks ELSE 0.0 END AS exposed
-WITH i, s, c, banks, CASE WHEN i.code = $x THEN 1.0
-                          WHEN exposed <= 0.0 THEN 0.0
-                          ELSE $shock * exposed / s.equity_usd_m END AS loss
+WITH i, s, c, banks, exposed, CASE WHEN i.code = $x THEN 1.0
+                                   WHEN exposed <= 0.0 THEN 0.0
+                                   ELSE $shock * exposed / s.equity_usd_m END AS loss
 RETURN i.code AS code, s.equity_usd_m AS equity, CASE WHEN loss > 1.0 THEN 1.0 ELSE loss END AS h0,
        c IS NOT NULL AND c.usd_m IS NULL AS total_unpublished, banks AS banks_usd_m,
-       c.immediate_usd_m AS immediate_usd_m
+       c.immediate_usd_m AS immediate_usd_m,
+       CASE WHEN i.code = $x THEN null WHEN exposed <= 0.0 THEN 0.0 ELSE exposed END AS seed_usd_m
 ORDER BY code
 """
 
@@ -57,7 +58,7 @@ RETURN e.quarter AS quarter, a.code AS a, b.code AS b, e.w AS w
 
 CORE_EXPOSURES = """
 MATCH (a:Jurisdiction)-[e:EXPOSURE {quarter: $q}]->(b:Jurisdiction)
-RETURN a.code AS a, b.code AS b, e.w AS w
+RETURN a.code AS a, b.code AS b, e.w AS w, e.usd_m AS usd_m
 """
 
 SCRATCH_NODES = """
@@ -154,6 +155,7 @@ RETURN a.code AS creditor, b.code AS debtor ORDER BY creditor, debtor
 """
 
 QUARTER = "MATCH (q:Quarter {id: $q}) RETURN q.core_systems AS core_systems"
+NAMES = "MATCH (j:Jurisdiction) WHERE j.code IN $codes RETURN j.code AS code, j.name AS name"
 CORE_QUARTERS = "MATCH (q:Quarter) WHERE q.core_systems > 0 RETURN q.id AS id ORDER BY q.ordinal"
 DATASET = "MATCH (d:Dataset) RETURN properties(d) AS dataset"
 LATEST_QUARTER = "MATCH (q:Quarter {latest: true}) RETURN q.id AS id"
@@ -360,6 +362,57 @@ class Engine:
                 "the BIS capital series begins in 2013-Q4",
             )
 
+    def _check_epicenter(self, quarter: str, epicenter: str, fails: object) -> None:
+        _check_fails(fails)
+        self._require_core(quarter)
+        standing = self.standing(quarter, epicenter)
+        if standing is None:
+            raise ValueError(f"unknown jurisdiction {epicenter}")
+        if fails and standing["tier"] != "core":
+            raise ChannelRefused(
+                Refusal(standing["refusal"]),
+                f"{epicenter}'s banking system cannot be failed in {quarter}",
+            )
+
+    def network(self, quarter: str, epicenter: str, epicenter_fails: bool = False) -> dict:
+        """What a scenario on this epicenter runs on, for drawing it: each system with its equity
+        and the claims the haircut applies to, the interbank links with their amounts, and the
+        links no one published."""
+        epicenter = _code(epicenter)
+        self._check_epicenter(quarter, epicenter, epicenter_fails)
+        # the haircut only scales h0, which is not read here
+        params = {"q": quarter, "x": epicenter, "shock": 1.0, "fails": epicenter_fails}
+        seed = self._query(FIRST_ROUND, params)
+        codes = [r["code"] for r in seed]
+        names = {r["code"]: r["name"] for r in self._query(NAMES, {"codes": codes})}
+        links = sorted(
+            (
+                e
+                for e in self._query(CORE_EXPOSURES, {"q": quarter})
+                if e["a"] in codes and e["b"] in codes
+            ),
+            key=lambda e: (e["a"], e["b"]),
+        )
+        missing = self._query(MISSING_LINKS, {"q": quarter, "codes": codes})
+        return {
+            "epicenter": epicenter,
+            "epicenter_fails": epicenter_fails,
+            "systems": [
+                {
+                    "code": r["code"],
+                    "name": names[r["code"]],
+                    "equity_usd_m": r["equity"],
+                    "seed_usd_m": r["seed_usd_m"],
+                }
+                for r in seed
+            ],
+            "links": [
+                {"creditor": e["a"], "debtor": e["b"], "usd_m": e["usd_m"], "w": e["w"]}
+                for e in links
+            ],
+            "unpublished_links": [[m["creditor"], m["debtor"]] for m in missing],
+        }
+
     @contextmanager
     def _scenario(
         self,
@@ -371,16 +424,7 @@ class Engine:
     ) -> Iterator[tuple[relate.Connection, dict, np.ndarray]]:
         """One quarter's core exposure graph in memory, seeded with first-round distress."""
         _check_shock(shock)
-        _check_fails(fails)
-        self._require_core(quarter)
-        standing = self.standing(quarter, epicenter)
-        if standing is None:
-            raise ValueError(f"unknown jurisdiction {epicenter}")
-        if fails and standing["tier"] != "core":
-            raise ChannelRefused(
-                Refusal(standing["refusal"]),
-                f"{epicenter}'s banking system cannot be failed in {quarter}",
-            )
+        self._check_epicenter(quarter, epicenter, fails)
         seed = self._query(
             FIRST_ROUND, {"q": quarter, "x": epicenter, "shock": shock, "fails": fails}
         )

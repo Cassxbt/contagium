@@ -85,6 +85,19 @@ def chains(
     }
 
 
+def network(
+    engine: Engine, quarter: str | None, epicenter: str, epicenter_fails: bool = False
+) -> dict:
+    """What a scenario on this epicenter runs on: the systems, the claims the haircut applies to,
+    the interbank links and the links no one published."""
+    quarter = _quarter(engine, quarter)
+    return {
+        "quarter": quarter,
+        **engine.network(quarter, epicenter, epicenter_fails),
+        "provenance": engine.provenance(),
+    }
+
+
 def loops(engine: Engine, quarter: str | None, limit: int = 10) -> dict:
     quarter = _quarter(engine, quarter)
     return {

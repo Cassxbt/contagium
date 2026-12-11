@@ -15,6 +15,7 @@ import {
   chains,
   exactSum,
   loops,
+  network,
   scenario,
   stability,
   standing,
@@ -25,7 +26,7 @@ import { differences } from "./compare.mjs";
 const web = new URL("../", import.meta.url);
 const read = async (name) => new Uint8Array(readFileSync(new URL(`public/data/${name}`, web)));
 const { answers: expected, sums } = JSON.parse(readFileSync(new URL("test/expected.json", web), "utf8"));
-const calls = { scenario, chains, loops, stability, standing };
+const calls = { scenario, chains, loops, stability, standing, network };
 
 await init({ module_or_path: readFileSync(new URL("node_modules/@relate/relate-wasm/relate_bg.wasm", web)) });
 const engine = new Engine(await Graph.open(RelateDb, read), RelateDb);

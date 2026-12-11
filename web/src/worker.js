@@ -4,10 +4,10 @@
 import init, { RelateDb } from "@relate/relate-wasm";
 import { isWasmTrap } from "@relate/relate-wasm/trap.js";
 
-import { ChannelRefused, Engine, InputError, chains, loops, scenario, stability, standing } from "./engine.js";
+import { ChannelRefused, Engine, InputError, chains, loops, network, scenario, stability, standing } from "./engine.js";
 import { Graph } from "./graph.js";
 
-const answers = { scenario, chains, loops, stability, standing };
+const answers = { scenario, chains, loops, stability, standing, network };
 let engine;
 let graph;
 

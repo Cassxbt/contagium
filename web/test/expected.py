@@ -52,6 +52,21 @@ def quick_cases() -> list[list]:
     ]
     cases += [["standing", LATEST, code] for code in ("GB", "JP", "CN", "IN", "NL", "ZZ")]
     cases += [
+        ["network", LATEST, "IT", False],
+        ["network", LATEST, "IT", True],
+        ["network", LATEST, "it", False],
+        ["network", None, "US", False],
+        ["network", "2014-Q4", "US", True],
+        ["network", "2008-Q3", "US", False],
+        ["network", "2099-Q1", "IT", False],
+        ["network", LATEST, "ZZ", False],
+        ["network", LATEST, "JP", True],
+        ["network", LATEST, "CN", True],
+        ["network", LATEST, "IT", "yes"],
+        ["network", LATEST, 5, False],
+        ["network", [LATEST], "IT", False],
+    ]
+    cases += [
         ["standing", "2008-Q3", "DE"],
         ["scenario", "2099-Q1", "IT", 0.3, None, False],
         ["scenario", LATEST, "ZZ", 0.3, None, False],
@@ -166,6 +181,7 @@ def answer(engine: Engine, case: list) -> dict:
         "loops": results.loops,
         "stability": results.stability,
         "standing": results.standing,
+        "network": results.network,
     }[name]
     try:
         return {"case": case, "result": call(engine, *args)}
