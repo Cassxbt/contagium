@@ -198,7 +198,7 @@ export class Engine {
 // The answers, shaped exactly as contagium/results.py returns them.
 
 export async function scenario(engine, quarter, epicenter, shock, sever = null, fails = false) {
-  quarter = quarter || engine.latestQuarter();
+  quarter = quarterOf(engine, quarter);
   const [low, high] = await engine.band(quarter, epicenter, shock, sever, fails);
   const foreign = (r, values) => exactSum(values.filter((_, i) => r.codes[i] !== r.epicenter));
   const direct = foreign(low, low.h0.map((h, i) => h * low.equity[i]));
@@ -228,13 +228,13 @@ export async function scenario(engine, quarter, epicenter, shock, sever = null, 
 }
 
 export async function chains(engine, quarter, epicenter, shock, target, sever = null, fails = false, limit = 10) {
-  quarter = quarter || engine.latestQuarter();
+  quarter = quarterOf(engine, quarter);
   const explained = await engine.explain(quarter, epicenter, shock, target, sever, fails, limit);
   return { quarter, ...explained, reading: READINGS.CHAIN_READING, provenance: engine.provenance() };
 }
 
 export function loops(engine, quarter, limit = 10) {
-  quarter = quarter || engine.latestQuarter();
+  quarter = quarterOf(engine, quarter);
   return { quarter, loops: engine.cycles(quarter, limit), provenance: engine.provenance() };
 }
 
@@ -245,6 +245,7 @@ export function stability(engine, quarter = null) {
     );
     return { spectral_radius: radius, reading: READINGS.STABILITY_READING, provenance: engine.provenance() };
   }
+  quarter = quarterOf(engine, quarter);
   return {
     quarter,
     spectral_radius: pyRound(engine.stability(quarter), 4),
@@ -254,7 +255,7 @@ export function stability(engine, quarter = null) {
 }
 
 export function standing(engine, quarter, code) {
-  quarter = quarter || engine.latestQuarter();
+  quarter = quarterOf(engine, quarter);
   const row = engine.standing(quarter, code);
   if (row === null) throw new InputError(`unknown jurisdiction ${code}`);
   return { quarter, ...row, provenance: engine.provenance() };
@@ -263,6 +264,12 @@ export function standing(engine, quarter, code) {
 // The pieces engine.py builds outside Cypher.
 
 // Inputs arrive as JSON, so each is checked for its JSON type; the words match engine.py's.
+
+function quarterOf(engine, quarter) {
+  if (quarter === null || quarter === undefined || quarter === "") return engine.latestQuarter();
+  if (typeof quarter !== "string") throw new InputError("a quarter is given like '2026-Q2'");
+  return quarter;
+}
 
 function code(value) {
   if (typeof value !== "string") throw new InputError("a jurisdiction is given by its code, such as 'GB'");

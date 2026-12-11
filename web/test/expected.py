@@ -82,7 +82,17 @@ def quick_cases() -> list[list]:
         ["scenario", LATEST, "IT", 0.3, None, "yes"],
         ["chains", LATEST, "IT", 0.3, 7, None, False, 10],
         ["standing", LATEST, None],
+        ["scenario", "", "IT", 0.3, None, False],
+        ["stability", ""],
     ]
+    for quarter in ([], {}, True, False, 0, 2026, [LATEST], {"q": LATEST}):
+        cases += [
+            ["scenario", quarter, "IT", 0.3, None, False],
+            ["chains", quarter, "IT", 0.3, "GB", None, False, 10],
+            ["loops", quarter, 10],
+            ["standing", quarter, "GB"],
+            ["stability", quarter],
+        ]
     return cases
 
 

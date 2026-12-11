@@ -35,7 +35,7 @@ def scenario(
     sever: list | None = None,
     epicenter_fails: bool = False,
 ) -> dict:
-    quarter = quarter or engine.latest_quarter()
+    quarter = _quarter(engine, quarter)
     low, high = engine.band(quarter, epicenter, shock, sever, epicenter_fails)
     return {
         "quarter": quarter,
@@ -75,7 +75,7 @@ def chains(
     epicenter_fails: bool = False,
     limit: int = 10,
 ) -> dict:
-    quarter = quarter or engine.latest_quarter()
+    quarter = _quarter(engine, quarter)
     explained = engine.explain(quarter, epicenter, shock, target, sever, epicenter_fails, limit)
     return {
         "quarter": quarter,
@@ -86,7 +86,7 @@ def chains(
 
 
 def loops(engine: Engine, quarter: str | None, limit: int = 10) -> dict:
-    quarter = quarter or engine.latest_quarter()
+    quarter = _quarter(engine, quarter)
     return {
         "quarter": quarter,
         "loops": engine.cycles(quarter, limit),
@@ -102,6 +102,7 @@ def stability(engine: Engine, quarter: str | None = None) -> dict:
             "reading": STABILITY_READING,
             "provenance": engine.provenance(),
         }
+    quarter = _quarter(engine, quarter)
     return {
         "quarter": quarter,
         "spectral_radius": round(engine.stability(quarter), 4),
@@ -111,8 +112,17 @@ def stability(engine: Engine, quarter: str | None = None) -> dict:
 
 
 def standing(engine: Engine, quarter: str | None, code: str) -> dict:
-    quarter = quarter or engine.latest_quarter()
+    quarter = _quarter(engine, quarter)
     row = engine.standing(quarter, code)
     if row is None:
         raise ValueError(f"unknown jurisdiction {code}")
     return {"quarter": quarter, **row, "provenance": engine.provenance()}
+
+
+def _quarter(engine: Engine, quarter: object) -> str:
+    """The quarter asked for, or the latest when none is given."""
+    if quarter is None or quarter == "":
+        return engine.latest_quarter()
+    if not isinstance(quarter, str):
+        raise ValueError("a quarter is given like '2026-Q2'")  # noqa: TRY004
+    return quarter
