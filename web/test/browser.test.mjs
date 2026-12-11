@@ -215,8 +215,14 @@ test("close, cancel and a second open settle every waiting request", { skip }, a
     const afterClose = await settle(client.call("loops", null, 5));
     await client.open(settings);
     const working = await settle(client.call("loops", null, 5));
+    const beforeCancel = settle(client.call("cypher", "RETURN 7 AS n", null, []));
+    await client.cancel();
+    const beforeOpen = settle(client.call("cypher", "RETURN 7 AS n", null, []));
+    await client.open(settings);
+    const raced = [await beforeCancel, await beforeOpen];
     client.close();
-    return { early, cancelEarly, firstOpen, secondOpen, closed, afterClose, working };
+    await client.cancel();
+    return { early, cancelEarly, firstOpen, secondOpen, closed, afterClose, working, raced, last: client.state };
   });
   assert.equal(outcome.early.error?.type, "Closed");
   assert.equal(outcome.cancelEarly, undefined);
@@ -225,6 +231,8 @@ test("close, cancel and a second open settle every waiting request", { skip }, a
   assert.equal(outcome.closed.error?.type, "Closed");
   assert.equal(outcome.afterClose.error?.type, "Closed");
   assert.ok(outcome.working.result?.loops?.length);
+  assert.deepEqual(outcome.raced.map((r) => r.error?.type), ["Cancelled", "Restarted"]);
+  assert.equal(outcome.last, "closed");
 });
 
 test("damaged data stops the engine with an integrity error, and a retry recovers", { skip }, async () => {

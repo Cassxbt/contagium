@@ -70,15 +70,25 @@ export class EngineClient {
     return this.#ready;
   }
 
-  async call(name, ...args) {
-    if (!this.#ready) throw failure("Closed", "the engine is not open");
-    await this.#ready;
-    return this.#send(this.#worker, name, ...args);
+  // The request waits among the pending ones from the start, so a cancel, restart or close made
+  // before the engine is ready rejects it, and it never reaches an engine it was not made for.
+  call(name, ...args) {
+    const worker = this.#worker;
+    const ready = this.#ready;
+    if (!ready) return Promise.reject(failure("Closed", "the engine is not open"));
+    const id = this.#next++;
+    return new Promise((resolve, reject) => {
+      this.#pending.set(id, { resolve, reject });
+      ready.then(
+        () => this.#post(worker, id, name, args),
+        (error) => this.#reject(id, error),
+      );
+    });
   }
 
   /** Stop whatever is running: its call rejects as cancelled and the engine starts again. */
   cancel() {
-    if (!this.#settings) return Promise.resolve();
+    if (!this.#ready || !this.#settings) return Promise.resolve();
     this.#stop(failure("Cancelled", "query cancelled"));
     return this.open(this.#settings);
   }
@@ -92,18 +102,27 @@ export class EngineClient {
   #send(worker, name, ...args) {
     const id = this.#next++;
     return new Promise((resolve, reject) => {
-      if (!worker || worker !== this.#worker) {
-        reject(failure("Closed", "the engine is not open"));
-        return;
-      }
       this.#pending.set(id, { resolve, reject });
-      try {
-        worker.postMessage({ id, call: name, args });
-      } catch (error) {
-        this.#pending.delete(id);
-        reject(failure("InputError", `the request could not be sent: ${error.message}`));
-      }
+      this.#post(worker, id, name, args);
     });
+  }
+
+  #post(worker, id, name, args) {
+    if (!this.#pending.has(id)) return;
+    if (worker !== this.#worker) {
+      this.#reject(id, failure("Closed", "the engine is not open"));
+      return;
+    }
+    try {
+      worker.postMessage({ id, call: name, args });
+    } catch (error) {
+      this.#reject(id, failure("InputError", `the request could not be sent: ${error.message}`));
+    }
+  }
+
+  #reject(id, error) {
+    this.#pending.get(id)?.reject(error);
+    this.#pending.delete(id);
   }
 
   #settle({ id, result, error }) {
@@ -115,8 +134,9 @@ export class EngineClient {
       return;
     }
     waiting.reject(new EngineError(error));
-    // a WebAssembly trap leaves the engine unusable, so start a fresh one
-    if (error.trapped && this.#settings) this.open(this.#settings).catch(() => {});
+    // A WebAssembly trap leaves the engine unusable, so start a fresh one; a trap while starting
+    // fails the start instead, which would only trap again.
+    if (error.trapped && this.#state === "ready") this.open(this.#settings).catch(() => {});
   }
 
   #fail(worker, message) {
