@@ -116,6 +116,10 @@ test("data from another extract, or a quarter the manifest lacks, stops the engi
   const renamed = { "graph.json": json(graph) };
   await assert.rejects(Graph.open(RelateDb, reader(renamed, { rehash: true }).read), IntegrityError);
   await assert.rejects(Graph.open(RelateDb, reader({ "graph.json": json(graph) }).read), IntegrityError);
+  const empty = { "manifest.json": { files: null } };
+  await assert.rejects(Graph.open(RelateDb, reader(empty, { rehash: true }).read), IntegrityError);
+  const cut = { "manifest.json": new TextEncoder().encode("{") };
+  await assert.rejects(Graph.open(RelateDb, reader(cut).read), IntegrityError);
 });
 
 test("a quarter whose claims failed to arrive is fetched again next time", async () => {
@@ -148,6 +152,8 @@ test("typed Cypher is capped at the console's rows and size", async () => {
   assert.deepEqual([many.rows.length, many.truncated], [200, true]);
   const big = "UNWIND range(1, 150) AS i RETURN reduce(s = '', x IN range(1, 800) | s + 'xxxxxxxxxx') AS s";
   await assert.rejects(graph.read(big), /over 1 MB/);
+  const wide = "UNWIND range(1, 150) AS i RETURN reduce(s = '', x IN range(1, 300) | s + '界界界界界界界界界界') AS s";
+  await assert.rejects(graph.read(wide), /over 1 MB/);
 });
 
 test("every quarter can be loaded for an unrestricted query", async () => {

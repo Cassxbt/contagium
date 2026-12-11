@@ -15,6 +15,7 @@ export class IntegrityError extends Error {
 }
 
 const decoder = new TextDecoder();
+const encoder = new TextEncoder();
 
 async function sha256(bytes) {
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
@@ -43,8 +44,8 @@ export class Graph {
    * `limits.statementMs` ends any later statement, here or in a scenario, that runs too long.
    */
   static async open(RelateDb, read, limits = {}) {
-    const manifest = JSON.parse(decoder.decode(await read("manifest.json")));
-    if (manifest?.extract_sha256 !== RELEASE.extract_sha256 || typeof manifest.files !== "object") {
+    const manifest = parse(await read("manifest.json"), "manifest.json");
+    if (manifest?.extract_sha256 !== RELEASE.extract_sha256 || !isObject(manifest.files)) {
       throw new IntegrityError("the data was built from a different BIS extract than this page expects");
     }
     const graph = await verified(read, manifest, "graph.json");
@@ -128,7 +129,7 @@ export class Graph {
       claims_loaded: loaded,
       claims_complete: loaded.length === this.#quarters.length,
     };
-    if (JSON.stringify(answer).length > READ_LIMITS.MAX_BYTES) {
+    if (encoder.encode(JSON.stringify(answer)).length > READ_LIMITS.MAX_BYTES) {
       throw new RelateError("result is over 1 MB; aggregate or return fewer columns");
     }
     return answer;
@@ -152,8 +153,18 @@ async function verified(read, manifest, name) {
   if ((await sha256(bytes)) !== expected) {
     throw new IntegrityError(`${name} does not match its manifest; reload the page`);
   }
-  return JSON.parse(decoder.decode(bytes));
+  return parse(bytes, name);
 }
+
+function parse(bytes, name) {
+  try {
+    return JSON.parse(decoder.decode(bytes));
+  } catch {
+    throw new IntegrityError(`${name} is not readable JSON; reload the page`);
+  }
+}
+
+const isObject = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 
 function checkClaims(rows, quarter) {
   const valid = (row) =>
