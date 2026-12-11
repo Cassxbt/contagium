@@ -57,7 +57,7 @@ export function Console({ quarters, initial }: { quarters: string[]; initial?: {
   const [scope, setScope] = useState<string[]>(initial ? [] : EXAMPLES[0].scope);
   const [adding, setAdding] = useState(quarters.at(-1) ?? "");
   const [running, setRunning] = useState(false);
-  const [result, setResult] = useState<{ answer?: Answer; error?: string; ms: number } | null>(null);
+  const [result, setResult] = useState<{ answer?: Answer; error?: string; unloaded?: string[]; ms: number } | null>(null);
 
   const run = async () => {
     let parsed: Record<string, unknown> | null = null;
@@ -73,7 +73,10 @@ export function Console({ quarters, initial }: { quarters: string[]; initial?: {
     const start = performance.now();
     try {
       const answer = await call<Answer>("cypher", cypher, parsed, scope);
-      setResult({ answer, ms: performance.now() - start });
+      // A quarter named in the parameters whose claims are not loaded reads as no claims, not as zero.
+      const named = Object.values(parsed ?? {}).filter((v): v is string => typeof v === "string" && /^\d{4}-Q[1-4]$/.test(v));
+      const unloaded = /CLAIM/.test(cypher) && !answer.claims_complete ? named.filter((q) => !answer.claims_loaded.includes(q)) : [];
+      setResult({ answer, unloaded, ms: performance.now() - start });
     } catch (error) {
       const failure = asFailure(error);
       setResult({ error: `${failure.type}: ${failure.message}`, ms: performance.now() - start });
@@ -122,11 +125,17 @@ export function Console({ quarters, initial }: { quarters: string[]; initial?: {
       <input id="params" value={params} spellCheck={false} onChange={(event) => setParams(event.target.value)} />
       <div className="console-scope">
         <span className="console-label">Load claims for</span>
-        {scope.map((quarter) => (
-          <button key={quarter} type="button" className="chip" onClick={() => setScope(scope.filter((q) => q !== quarter))}>
-            {`${quarter} ×`}
+        {scope.length === quarters.length && quarters.length > 0 ? (
+          <button type="button" className="chip" onClick={() => setScope([])}>
+            {`all ${quarters.length} quarters ×`}
           </button>
-        ))}
+        ) : (
+          scope.map((quarter) => (
+            <button key={quarter} type="button" className="chip" onClick={() => setScope(scope.filter((q) => q !== quarter))}>
+              {`${quarter} ×`}
+            </button>
+          ))
+        )}
         <select value={adding} onChange={(event) => setAdding(event.target.value)} aria-label="Quarter to load">
           {quarters.map((quarter) => (
             <option key={quarter}>{quarter}</option>
@@ -134,6 +143,9 @@ export function Console({ quarters, initial }: { quarters: string[]; initial?: {
         </select>
         <button type="button" className="quiet" onClick={() => adding && !scope.includes(adding) && setScope([...scope, adding])}>
           Add
+        </button>
+        <button type="button" className="quiet" onClick={() => setScope([...quarters])}>
+          {`Load all ${quarters.length}`}
         </button>
       </div>
       <p className="console-note">
@@ -157,9 +169,15 @@ export function Console({ quarters, initial }: { quarters: string[]; initial?: {
           <p className="console-note">
             {`${result.answer.rows.length} row${result.answer.rows.length === 1 ? "" : "s"}` +
               (result.answer.truncated ? ` (cut at ${READ_LIMITS.MAX_ROWS})` : "") +
-              ` · ${Math.round(result.ms)} ms · claims loaded: ${result.answer.claims_loaded.join(", ") || "none"}` +
-              (result.answer.claims_complete ? " (all quarters)" : "")}
+              ` · ${Math.round(result.ms)} ms · claims loaded: ` +
+              (result.answer.claims_complete ? "all quarters" : result.answer.claims_loaded.join(", ") || "none")}
           </p>
+          {result.unloaded?.length ? (
+            <p className="refusal">
+              {`The claims for ${result.unloaded.join(", ")} are not loaded in this tab, so this query could not see them. ` +
+                "Add the quarter under “Load claims for” and run it again."}
+            </p>
+          ) : null}
           {columns.length > 0 && (
             <div className="table-scroll">
               <table className="ledger">

@@ -1,13 +1,12 @@
 // The instrument: any quarter, epicentre, haircut and cut, the network and the numbers behind it,
 // the routes and loops, and a console onto the same graph. The URL is its state.
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 
-import { ENGINE } from "../../src/cypher.js";
-import { RELATE_VERSION, useEngine } from "../engine";
-import { type Pair, opening, percent, plain } from "../model";
+import { useEngine } from "../engine";
+import { type Pair, bn, haircut as asHaircut, opening, plain, share } from "../model";
 import { NetworkFigure, type Scope } from "../Network";
-import { BootLog, Legend, receipt, stamp } from "../Opening";
+import { BootLog, Computed, Coverage, Legend, TraceLine, stamp } from "../Opening";
 import { Console } from "../parts/Console";
 import { Ledger, RangeBar } from "../parts/Ledger";
 import { ExposureHistory, StabilityLine, useSeries } from "../parts/Stability";
@@ -19,7 +18,7 @@ const PRESETS: { label: string; search: string }[] = [
   { label: "Italy 30%", search: "?x=IT&h=0.3" },
   { label: "United States 30%", search: "?x=US&h=0.3" },
   { label: "Italy fails", search: "?x=IT&h=0.3&fail=1" },
-  { label: "Italy 30%, UK→France cut", search: "?x=IT&h=0.3&cut=GB>FR" },
+  { label: "Italy 30%, UK→France removed", search: "?x=IT&h=0.3&cut=GB>FR" },
   { label: "2008-Q3 (refused)", search: "?q=2008-Q3&x=IT&h=0.3" },
   { label: "Fail Japan (refused)", search: "?x=JP&h=0.3&fail=1" },
 ];
@@ -48,7 +47,7 @@ export function Instrument() {
   const { shown, pending, failure, request } = useSnapshot(state.inputs);
   const series = useSeries();
   const jurisdictions = useJurisdictions();
-  const [scope, setScope] = useState<Scope>("full");
+  const [scope, setScope] = useState<Scope>("focused");
   const [history, setHistory] = useState(false);
   const [haircut, setHaircut] = useState(state.inputs.shock);
   const [copied, setCopied] = useState(false);
@@ -63,11 +62,21 @@ export function Instrument() {
     request(state.inputs);
   }, [state.inputs, request, boot.state]);
 
+  // Until the engine is ready the latest quarter is unknown, so nothing may write the URL.
+  const ready = boot.state === "ready" && Boolean(boot.latest);
   const latest = boot.latest ?? "";
-  const go = (next: Partial<State["inputs"]>, extra: Partial<Pick<State, "view" | "tab">> = {}) =>
-    navigate(`/app${serialize({ ...state, ...extra, inputs: { ...state.inputs, ...next } }, latest)}`);
-  const setView = (view: View) => navigate(`/app${serialize({ ...state, view }, latest)}`, { replace: true });
-  const setTab = (tab: Tab) => navigate(`/app${serialize({ ...state, tab }, latest)}`, { replace: true });
+  const go = (next: Partial<State["inputs"]>) => {
+    if (ready) navigate(`/app${serialize({ ...state, inputs: { ...state.inputs, ...next } }, latest)}`);
+  };
+  const setView = (view: View) => ready && navigate(`/app${serialize({ ...state, view }, latest)}`, { replace: true });
+  const setTab = (tab: Tab) => ready && navigate(`/app${serialize({ ...state, tab }, latest)}`, { replace: true });
+
+  // The slider commits once it settles, however it was moved: pointer, keys or assistive technology.
+  useEffect(() => {
+    if (haircut === state.inputs.shock) return;
+    const timer = setTimeout(() => go({ shock: haircut }), 350);
+    return () => clearTimeout(timer);
+  });
 
   const toggleCut = ([a, b]: Pair) => {
     const has = state.inputs.cuts.some(([x, y]) => x === a && y === b);
@@ -91,6 +100,8 @@ export function Instrument() {
 
       <aside className="rail-left" aria-label="Scenario">
         <h1 className="instrument-title">Instrument</h1>
+        <fieldset className="rail-fields" disabled={!ready}>
+        <legend className="sr-only">Scenario inputs</legend>
         <label className="field">
           <span>Quarter</span>
           <select value={state.inputs.quarter ?? latest} onChange={(e) => go({ quarter: e.target.value })}>
@@ -111,15 +122,13 @@ export function Instrument() {
           </select>
         </label>
         <label className="field">
-          <span>{`Haircut on claims · ${Math.round(haircut * 100)}%`}</span>
+          <span>{`Share of claims written off · ${asHaircut(haircut)}`}</span>
           <input
             type="range"
             min={1}
             max={100}
-            value={Math.round(haircut * 100)}
+            value={Math.max(1, Math.round(haircut * 100))}
             onChange={(e) => setHaircut(Number(e.target.value) / 100)}
-            onPointerUp={() => haircut !== state.inputs.shock && go({ shock: haircut })}
-            onKeyUp={() => haircut !== state.inputs.shock && go({ shock: haircut })}
           />
         </label>
         <label className="check">
@@ -151,8 +160,9 @@ export function Instrument() {
               ))}
             </ul>
           ) : (
-            <p className="hint">None. Click a link in the full network to remove it.</p>
+            <p className="hint">None. Choose one below, or click a link in the network.</p>
           )}
+          {shown && <RemoveLink snapshot={shown} cuts={state.inputs.cuts} onRemove={toggleCut} />}
         </div>
         <div className="field">
           <span>Presets</span>
@@ -164,6 +174,7 @@ export function Instrument() {
             ))}
           </div>
         </div>
+        </fieldset>
       </aside>
 
       <section className="instrument-main">
@@ -181,17 +192,20 @@ export function Instrument() {
           </div>
         )}
 
-        {pending && shown && <p className="state-line">{`Previous result · computing ${stamp(pending)}…`}</p>}
+        <p className={`state-line${pending && shown ? "" : " is-quiet"}`} aria-hidden={!(pending && shown)}>
+          {pending && shown ? `Previous result · computing ${stamp(pending)}…` : "·"}
+        </p>
         {failure && (
           <div className="refusal" role="alert">
             <strong>{failure.failure.refusal ? `Refused · ${failure.failure.refusal}` : failure.failure.type}</strong>
             {` · ${plain(failure.failure)}`}
             <p className="hint">
               {`Asked: ${stamp(failure.inputs)}. ` +
-                (shown ? "The result below is the previous one, under its own inputs." : "Choose another quarter or epicentre, or a preset.")}
+                (shown ? "Below, dimmed, is the previous result under its own inputs." : "Choose another quarter or epicentre, or a preset.")}
             </p>
           </div>
         )}
+        {failure && shown && <h2 className="previous-title">{`Previous result: ${stamp(shown.inputs, shown.scenario.quarter)}`}</h2>}
 
         {!shown ? (
           boot.state === "ready" ? (
@@ -202,7 +216,9 @@ export function Instrument() {
         ) : history && series ? (
           <ExposureHistory series={series} onClose={() => setHistory(false)} />
         ) : (
-          <Result snapshot={shown} view={state.view} scope={scope} setScope={setScope} setView={setView} onLink={toggleCut} />
+          <div className={failure || pending ? "is-previous" : undefined}>
+            <Result snapshot={shown} view={state.view} scope={scope} setScope={setScope} setView={setView} onLink={toggleCut} />
+          </div>
         )}
 
         {shown && (
@@ -212,7 +228,7 @@ export function Instrument() {
               className="quiet"
               onClick={() => {
                 const link = `${location.origin}/app${serialize({ ...state, inputs: shown.inputs }, shown.scenario.quarter)}`;
-                navigator.clipboard?.writeText(link).then(() => setCopied(true));
+                navigator.clipboard?.writeText(link).then(() => setCopied(true), () => {});
                 setTimeout(() => setCopied(false), 1600);
               }}
             >
@@ -221,18 +237,14 @@ export function Instrument() {
           </div>
         )}
 
-        {shown && (
-          <section className="tabs">
-            <div className="segmented" role="tablist" aria-label="Detail">
-              {(["chains", "loops", "console"] as Tab[]).map((tab) => (
-                <button key={tab} type="button" role="tab" aria-selected={state.tab === tab} aria-pressed={state.tab === tab} onClick={() => setTab(tab)}>
-                  {{ chains: "Routes", loops: "Loops", console: "Console" }[tab]}
-                </button>
-              ))}
-            </div>
-            {state.tab === "chains" && <Routes snapshot={shown} />}
-            {state.tab === "loops" && <Loops quarter={shown.scenario.quarter} names={shown.names} />}
-            {state.tab === "console" && <Console quarters={boot.quarters} />}
+        {shown && <Tabs tab={state.tab} setTab={setTab} snapshot={shown} quarters={boot.quarters} />}
+        {!shown && failure && ready && (
+          <section className="tabs" aria-labelledby="console-alone">
+            <h2 id="console-alone" className="section-title">
+              Console
+            </h2>
+            <p className="hint">The scenario was refused, but the source graph can still be read.</p>
+            <Console quarters={boot.quarters} />
           </section>
         )}
 
@@ -269,16 +281,18 @@ function Result({
       <p className="stamp">{`Shown: ${stamp(snapshot.inputs, snapshot.scenario.quarter)}`}</p>
       <p className="sentence">{words.lead}</p>
       {snapshot.chainsRefused ? (
-        <p className="refusal">{`Routes into ${snapshot.target} refused · ${snapshot.chainsRefused.refusal} · ${plain(snapshot.chainsRefused)}`}</p>
+        <p className="refusal">{`Routes into ${snapshot.names[snapshot.target ?? ""] ?? snapshot.target} refused · ${snapshot.chainsRefused.refusal} · ${plain(snapshot.chainsRefused)}`}</p>
       ) : (
         words.route && <p className="sentence sentence-route">{words.route}</p>
       )}
+      <TraceLine trace={snapshot.trace} ms={snapshot.ms} />
       <RangeBar snapshot={snapshot} />
+      <Coverage scenario={snapshot.scenario} names={snapshot.names} />
       <div className="result-tools">
         <div className="segmented" role="group" aria-label="Which loss to show">
           {(["direct", "single", "propagated"] as View[]).map((v) => (
             <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)}>
-              {{ direct: "Direct", single: "Single pass", propagated: "Reverberating" }[v]}
+              {{ direct: "Direct", single: "One pass", propagated: "Losses keep circulating" }[v]}
             </button>
           ))}
         </div>
@@ -313,6 +327,7 @@ function Routes({ snapshot }: { snapshot: Snapshot }) {
         {`Routes into ${names[target] ?? target}, strongest first. Each score is the first-order share of its equity arriving ` +
           "along that one route; scores are not additive and can sum to more than its final loss."}
       </p>
+      <div className="table-scroll">
       <table className="ledger">
         <thead>
           <tr>
@@ -326,11 +341,12 @@ function Routes({ snapshot }: { snapshot: Snapshot }) {
             <tr key={chain.chain.join(">")}>
               <th scope="row">{[...chain.chain].reverse().map((c) => names[c] ?? c).join(" ⇢ ")}</th>
               <td>{chain.interbank_hops}</td>
-              <td>{percent(chain.distress)}</td>
+              <td>{share(chain.distress)}</td>
             </tr>
           ))}
         </tbody>
       </table>
+      </div>
     </div>
   );
 }
@@ -350,7 +366,12 @@ function Loops({ quarter, names }: { quarter: string; names: Record<string, stri
   if (!loops) return <p className="hint">Reading loops…</p>;
   return (
     <div>
-      <p className="hint">Three-way loops of interbank exposure in the full core network, ranked by the product of their weights.</p>
+      <p className="hint">
+        Three-way loops of interbank exposure in the full core network, drawn in the direction loss travels. The loop gain is the
+        product of the three links' weights, each the share of a creditor's capital lent to the next system: roughly the share
+        of a loss that comes back to where it started after one lap.
+      </p>
+      <div className="table-scroll">
       <table className="ledger">
         <thead>
           <tr>
@@ -361,19 +382,19 @@ function Loops({ quarter, names }: { quarter: string; names: Record<string, stri
         <tbody>
           {loops.map((loop) => (
             <tr key={loop.cycle.join(">")}>
-              <th scope="row">{loop.cycle.map((c) => names[c] ?? c).join(" → ")}</th>
+              <th scope="row">{[...loop.cycle].reverse().map((c) => names[c] ?? c).join(" ⇢ ")}</th>
               <td>{loop.loop_gain.toFixed(5)}</td>
             </tr>
           ))}
         </tbody>
       </table>
+      </div>
     </div>
   );
 }
 
 function Details({ snapshot }: { snapshot: Snapshot }) {
   const { boot, call } = useEngine();
-  const { command } = receipt(snapshot);
   const [rerun, setRerun] = useState<string | null>(null);
   const { quarter, epicenter, shock, severed, epicenter_fails } = snapshot.scenario;
   const again = () => {
@@ -382,7 +403,7 @@ function Details({ snapshot }: { snapshot: Snapshot }) {
     call<{ total_loss_usd_m: { reverberating: number } }>("scenario", quarter, epicenter, shock, severed.length ? severed : null, epicenter_fails).then(
       (answer) =>
         setRerun(
-          `${Math.round(performance.now() - start)} ms · total ${(answer.total_loss_usd_m.reverberating / 1000).toFixed(1)} bn · ` +
+          `${Math.round(performance.now() - start)} ms · total ${bn(answer.total_loss_usd_m.reverberating)} · ` +
             (answer.total_loss_usd_m.reverberating === snapshot.scenario.total_loss_usd_m.reverberating ? "same as shown" : "differs from shown"),
         ),
       (error: { message?: string }) => setRerun(error.message ?? "failed"),
@@ -390,45 +411,13 @@ function Details({ snapshot }: { snapshot: Snapshot }) {
   };
   return (
     <section className="details">
-      <details>
-        <summary>How this was computed</summary>
-        <p>
-          {`Relate ${RELATE_VERSION} in this tab read ${quarter}'s claims and exposures from the source graph, copied the ` +
-            "core network into a scratch graph of System nodes, seeded each system's first-round loss and repeated the " +
-            "round below until no loss changed by more than 1e-12. The scratch graph is discarded; the source graph is only read."}
-        </p>
-        <h3>Parameters</h3>
-        <pre>{JSON.stringify({ quarter, epicenter, shock, severed, epicenter_fails }, null, 2)}</pre>
-        <h3>First round, read from the source graph</h3>
-        <pre>{ENGINE.FIRST_ROUND.trim()}</pre>
-        <h3>One reverberating round, in the scratch graph</h3>
-        <pre>{ENGINE.REVERBERATE.trim()}</pre>
-        <h3>One single-pass round, in the scratch graph</h3>
-        <pre>{`${ENGINE.SINGLE_PASS_SPREAD.trim()}\n\n${ENGINE.SINGLE_PASS_ADVANCE.trim()}`}</pre>
-        <h3>Routes, traversed in the scratch graph</h3>
-        <pre>{ENGINE.CHAINS.trim()}</pre>
-        <p>
-          <button type="button" className="quiet" onClick={again}>
-            Re-run this scenario now
-          </button>{" "}
-          {rerun && <span className="hint">{rerun}</span>}
-        </p>
-      </details>
-      <details>
-        <summary>Scenario receipt</summary>
-        <dl>
-          <dt>Inputs</dt>
-          <dd>{stamp(snapshot.inputs, quarter)}</dd>
-          <dt>Engine</dt>
-          <dd>{`@relate/relate-wasm ${RELATE_VERSION}, in this tab, ${Math.round(snapshot.ms)} ms`}</dd>
-          <dt>Data</dt>
-          <dd>{`BIS CBS extract ${snapshot.scenario.provenance.extract_sha256}`}</dd>
-          <dt>Reproduce in Python</dt>
-          <dd>
-            <code>{command}</code>
-          </dd>
-        </dl>
-      </details>
+      <Computed snapshot={snapshot} />
+      <p>
+        <button type="button" className="quiet" onClick={again}>
+          Re-run this scenario now, uncached
+        </button>{" "}
+        {rerun && <span className="hint">{rerun}</span>}
+      </p>
       <details>
         <summary>Engine in this tab</summary>
         <dl>
@@ -438,9 +427,82 @@ function Details({ snapshot }: { snapshot: Snapshot }) {
             <FragmentStep key={step.step} step={step.step} ms={step.ms} />
           ))}
           <dt>This answer</dt>
-          <dd>{`${Math.round(snapshot.ms)} ms (cached parts take no time)`}</dd>
+          <dd>{`${Math.round(snapshot.ms)} ms (parts asked before come from this tab's cache)`}</dd>
         </dl>
       </details>
+    </section>
+  );
+}
+
+/** A keyboard path to the cut: any published link of the network on screen. */
+function RemoveLink({ snapshot, cuts, onRemove }: { snapshot: Snapshot; cuts: Pair[]; onRemove: (link: Pair) => void }) {
+  const links = snapshot.network.links
+    .filter(({ creditor, debtor }) => !cuts.some(([a, b]) => a === creditor && b === debtor))
+    .sort((x, y) => y.usd_m - x.usd_m);
+  const [chosen, setChosen] = useState("");
+  const value = links.some((l) => `${l.creditor}>${l.debtor}` === chosen) ? chosen : links[0] ? `${links[0].creditor}>${links[0].debtor}` : "";
+  if (!links.length) return null;
+  return (
+    <div className="remove-link">
+      <label className="sr-only" htmlFor="remove-link">
+        Link to remove
+      </label>
+      <select id="remove-link" value={value} onChange={(e) => setChosen(e.target.value)}>
+        {links.map((l) => (
+          <option key={`${l.creditor}>${l.debtor}`} value={`${l.creditor}>${l.debtor}`}>
+            {`${l.creditor} on ${l.debtor} · ${bn(l.usd_m)}`}
+          </option>
+        ))}
+      </select>
+      <button type="button" className="chip" onClick={() => value && onRemove(value.split(">") as Pair)}>
+        Remove
+      </button>
+    </div>
+  );
+}
+
+const TABS: { id: Tab; label: string }[] = [
+  { id: "chains", label: "Routes" },
+  { id: "loops", label: "Loops" },
+  { id: "console", label: "Console" },
+];
+
+function Tabs({ tab, setTab, snapshot, quarters }: { tab: Tab; setTab: (tab: Tab) => void; snapshot: Snapshot; quarters: string[] }) {
+  const refs = useRef<(HTMLButtonElement | null)[]>([]);
+  const onKey = (event: KeyboardEvent, index: number) => {
+    const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
+    if (!step) return;
+    const next = (index + step + TABS.length) % TABS.length;
+    setTab(TABS[next].id);
+    refs.current[next]?.focus();
+  };
+  return (
+    <section className="tabs">
+      <div className="segmented" role="tablist" aria-label="Detail">
+        {TABS.map(({ id, label }, index) => (
+          <button
+            key={id}
+            ref={(el) => {
+              refs.current[index] = el;
+            }}
+            type="button"
+            role="tab"
+            id={`tab-${id}`}
+            aria-selected={tab === id}
+            aria-controls={`panel-${id}`}
+            tabIndex={tab === id ? 0 : -1}
+            onClick={() => setTab(id)}
+            onKeyDown={(event) => onKey(event, index)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
+        {tab === "chains" && <Routes snapshot={snapshot} />}
+        {tab === "loops" && <Loops quarter={snapshot.scenario.quarter} names={snapshot.names} />}
+        {tab === "console" && <Console quarters={quarters} />}
+      </div>
     </section>
   );
 }

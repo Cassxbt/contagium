@@ -93,7 +93,8 @@ export function ExposureHistory({ series, onClose }: { series: Series; onClose: 
   const { ask } = useEngine();
   const [rows, setRows] = useState<Exposure[] | null>(null);
   const [index, setIndex] = useState(0);
-  const [playing, setPlaying] = useState(true);
+  // the replay starts only for readers who have not asked for less motion
+  const [playing, setPlaying] = useState(() => !matchMedia("(prefers-reduced-motion: reduce)").matches);
   const quarters = useMemo(() => Object.keys(series.spectral_radius), [series]);
 
   useEffect(() => {
