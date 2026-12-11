@@ -9,8 +9,8 @@ from datetime import datetime, timezone
 
 import relate
 
-from contagium import DATA, STORE, bis
-from contagium.engine import CHAIN_READING, SCENARIO_READING, ChannelRefused, Engine
+from contagium import DATA, STORE, bis, results
+from contagium.engine import ChannelRefused, Engine
 
 CACHE = DATA.parent / "cache"
 
@@ -64,40 +64,30 @@ def build(_: argparse.Namespace) -> None:
 
 
 def run(args: argparse.Namespace) -> dict:
-    engine = Engine(STORE)
-    low, high = engine.band(args.quarter, args.epicenter, args.shock, args.sever, args.fails)
-    result = {
-        "quarter": args.quarter,
-        "epicenter": low.epicenter,
-        "shock": args.shock,
-        "sever": [list(pair) for pair in low.severed],
-        "epicenter_fails": args.fails,
-        "first_round_usd_m": low.direct_usd_m,
-        "single_pass_usd_m": low.total_usd_m,
-        "reverberating_usd_m": high.total_usd_m,
-        "coverage": low.coverage,
-        "reading": SCENARIO_READING,
-        "provenance": engine.provenance(),
-        "systems": {
-            code: {"first_round": low.h0[i], "single_pass": low.h[i], "reverberating": high.h[i]}
-            for i, code in enumerate(low.codes)
-        },
-    }
+    result = results.scenario(
+        Engine(STORE), args.quarter, args.epicenter, args.shock, args.sever, args.fails
+    )
     if args.json:
         return result
-    fence = f", ring-fenced {', '.join(a + '>' + b for a, b in low.severed)}" if low.severed else ""
-    fails = f", {args.epicenter} banks fail" if args.fails else ""
-    print(f"{args.quarter}: {args.shock:.0%} haircut on claims on {args.epicenter}{fails}{fence}")
-    print(f"  first round    {_billions(low.direct_usd_m)}")
-    print(f"  with contagion {_billions(low.total_usd_m)} to {_billions(high.total_usd_m)}")
+    severed = result["severed"]
+    fence = f", ring-fenced {', '.join(a + '>' + b for a, b in severed)}" if severed else ""
+    fails = f", {result['epicenter']} banks fail" if args.fails else ""
+    print(
+        f"{result['quarter']}: {args.shock:.0%} haircut on claims on {result['epicenter']}{fails}{fence}"
+    )
+    total = result["total_loss_usd_m"]
+    print(f"  first round    {_billions(result['first_round_loss_usd_m'])}")
+    print(
+        f"  with contagion {_billions(total['single_pass'])} to {_billions(total['reverberating'])}"
+    )
     print("  system   direct  single-pass  reverberating")
-    ranked = sorted(result["systems"].items(), key=lambda kv: -kv[1]["reverberating"])
-    for code, h in ranked[: args.top]:
+    ranked = sorted(result["systems"], key=lambda system: -system["reverberating"])
+    for h in ranked[: args.top]:
         print(
-            f"  {code:6} {h['first_round']:7.2%} {h['single_pass']:12.2%} {h['reverberating']:14.2%}"
+            f"  {h['code']:6} {h['first_round']:7.2%} {h['single_pass']:12.2%} {h['reverberating']:14.2%}"
         )
-    _print_coverage(low.coverage)
-    _print_reading(SCENARIO_READING)
+    _print_coverage(result["coverage"])
+    _print_reading(result["reading"])
     return result
 
 
@@ -135,14 +125,16 @@ def _print_reading(reading: list[str] | str) -> None:
 
 
 def chains(args: argparse.Namespace) -> dict:
-    engine = Engine(STORE)
-    result = {
-        **engine.explain(
-            args.quarter, args.epicenter, args.shock, args.target, args.sever, args.fails, args.top
-        ),
-        "reading": CHAIN_READING,
-        "provenance": engine.provenance(),
-    }
+    result = results.chains(
+        Engine(STORE),
+        args.quarter,
+        args.epicenter,
+        args.shock,
+        args.target,
+        args.sever,
+        args.fails,
+        args.top,
+    )
     if args.json:
         return result
     for row in result["chains"]:
@@ -150,25 +142,23 @@ def chains(args: argparse.Namespace) -> dict:
     if not result["chains"]:
         print(f"  no route carries distress from {args.epicenter} to {args.target}")
     _print_coverage(result["coverage"])
-    _print_reading(CHAIN_READING)
+    _print_reading(result["reading"])
     return result
 
 
-def loops(args: argparse.Namespace) -> list[dict]:
-    rows = Engine(STORE).cycles(args.quarter, args.top)
+def loops(args: argparse.Namespace) -> dict:
+    result = results.loops(Engine(STORE), args.quarter, args.top)
     if not args.json:
-        for row in rows:
+        for row in result["loops"]:
             print(f"  {' > '.join(row['cycle']):18} gain {row['loop_gain']:.5f}")
-    return rows
+    return result
 
 
 def standing(args: argparse.Namespace) -> dict:
-    row = Engine(STORE).standing(args.quarter, args.code)
-    if row is None:
-        raise ValueError(f"unknown jurisdiction {args.code}")
+    row = results.standing(Engine(STORE), args.quarter, args.code)
     if not args.json:
         reason = f" ({row['refusal']})" if row["refusal"] else ""
-        print(f"{row['code']} {row['name']}, {args.quarter}: {row['tier']}{reason}")
+        print(f"{row['code']} {row['name']}, {row['quarter']}: {row['tier']}{reason}")
     return row
 
 
@@ -226,8 +216,6 @@ def _parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     try:
-        if getattr(args, "quarter", "") is None:
-            args.quarter = Engine(STORE).latest_quarter()
         result = args.handler(args)
     except ChannelRefused as error:
         print(f"refused: {error}", file=sys.stderr)

@@ -13,8 +13,8 @@ pytestmark = pytest.mark.skipif(not STORE.exists(), reason="build data/contagium
 def test_cli_run_reports_the_band(capsys):
     assert cli.main(["run", "IT", "--json"]) == 0
     result = json.loads(capsys.readouterr().out)
-    assert result["reverberating_usd_m"] / 1e3 == pytest.approx(731.0, abs=0.05)
-    assert "IT" not in result["systems"]
+    assert result["total_loss_usd_m"]["reverberating"] / 1e3 == pytest.approx(731.0, abs=0.05)
+    assert "IT" not in {system["code"] for system in result["systems"]}
 
 
 def test_cli_refusals_exit_with_their_reason(capsys):
@@ -61,10 +61,13 @@ def test_unpublished_totals_name_the_figure_that_stands_in():
 def test_a_runaway_query_is_killed(monkeypatch):
     from contagium import mcp_server
 
-    monkeypatch.setattr(mcp_server, "STATEMENT_SECONDS", 0.5)
     monkeypatch.setattr(mcp_server, "GRACE_SECONDS", 1.0)
     slow = "MATCH (a:Jurisdiction), (b:Jurisdiction), (c:Jurisdiction), (d:Jurisdiction), (e:Jurisdiction) RETURN count(*)"
-    assert "error" in asyncio.run(mcp_server.read_cypher(slow))
+    error = asyncio.run(mcp_server.read_cypher(slow, timeout_seconds=0.5))["error"]
+    assert "timed out after 500ms" in error or "stopped after 0.5 s" in error
+    assert (
+        "at most 30" in asyncio.run(mcp_server.read_cypher("RETURN 1", timeout_seconds=31))["error"]
+    )
 
 
 def test_a_scenario_says_what_it_leaves_out():
@@ -123,7 +126,7 @@ def test_holders_publishing_only_guarantees_or_commitments_do_not_crash(capsys, 
 
 
 def test_cli_results_carry_the_same_contract_as_mcp(capsys):
-    from contagium.mcp_server import CHAIN_READING, SCENARIO_READING
+    from contagium.results import CHAIN_READING, SCENARIO_READING
 
     assert cli.main(["run", "IT", "--json"]) == 0
     run = json.loads(capsys.readouterr().out)
@@ -152,9 +155,9 @@ def test_every_mcp_result_cites_its_source():
 
 
 def test_no_reading_claims_a_guaranteed_floor_or_understatement():
-    from contagium import engine, mcp_server
+    from contagium import mcp_server, results
 
-    text = " ".join([*engine.SCENARIO_READING, mcp_server.SCHEMA, mcp_server.run_scenario.__doc__])
+    text = " ".join([*results.SCENARIO_READING, mcp_server.SCHEMA, mcp_server.run_scenario.__doc__])
     assert "is a floor" not in text and "understate exposure by an unknown amount" not in text
     assert "not a guaranteed lower bound" in text
 
@@ -194,12 +197,55 @@ def test_scenario_json_says_which_scenario_it_is(capsys):
     run = json.loads(capsys.readouterr().out)
     latest = cli.Engine(STORE).latest_quarter()
     assert (run["quarter"], run["epicenter"], run["shock"]) == (latest, "IT", 0.2)
-    assert run["sever"] == [["FR", "GB"]] and run["epicenter_fails"] is False
+    assert run["severed"] == [["FR", "GB"]] and run["epicenter_fails"] is False
 
 
 def test_provenance_follows_a_rebuilt_store(monkeypatch):
+    from contagium.mcp_server import Engine, stability
+
+    before = asyncio.run(stability("2026-Q2"))["provenance"]["extract_sha256"]
+    monkeypatch.setattr(Engine, "dataset", lambda self: {"extract_sha256": "rebuilt"})
+    after = asyncio.run(stability("2026-Q2"))["provenance"]["extract_sha256"]
+    assert before != "rebuilt" and after == "rebuilt"
+
+
+def test_cli_and_mcp_give_the_same_answers(capsys):
     from contagium import mcp_server
 
-    before = mcp_server.provenance()["extract_sha256"]
-    monkeypatch.setattr(mcp_server.Engine, "dataset", lambda self: {"extract_sha256": "rebuilt"})
-    assert before != "rebuilt" and mcp_server.provenance()["extract_sha256"] == "rebuilt"
+    cases = [
+        (
+            ["run", "IT", "--quarter", "2026-Q2", "--sever", "GB:FR", "--json"],
+            mcp_server.run_scenario("2026-Q2", "IT", 0.3, sever=[["GB", "FR"]]),
+        ),
+        (
+            ["chains", "NO", "--quarter", "2026-Q2", "--target", "FI", "--top", "3", "--json"],
+            mcp_server.explain_chains("2026-Q2", "NO", 0.3, "FI", limit=3),
+        ),
+        (
+            ["loops", "--quarter", "2026-Q2", "--top", "3", "--json"],
+            mcp_server.exposure_loops("2026-Q2", 3),
+        ),
+        (
+            ["standing", "JP", "--quarter", "2026-Q2", "--json"],
+            mcp_server.standing("2026-Q2", "JP"),
+        ),
+    ]
+    for argv, call in cases:
+        assert cli.main(argv) == 0
+        assert json.loads(capsys.readouterr().out) == json.loads(
+            json.dumps(asyncio.run(call), default=float)
+        )
+
+
+def test_read_cypher_takes_relates_own_arguments():
+    import inspect
+
+    from contagium.mcp_server import read_cypher
+
+    assert list(inspect.signature(read_cypher).parameters) == [
+        "statement",
+        "parameters",
+        "timeout_seconds",
+    ]
+    rows = asyncio.run(read_cypher("RETURN $x AS x", parameters={"x": 7}))["rows"]
+    assert rows == [{"x": 7}]

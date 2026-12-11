@@ -21,26 +21,6 @@ from contagium.tiers import Refusal
 REVERBERATING = "reverberating"
 SINGLE_PASS = "single_pass"
 VARIANTS = (SINGLE_PASS, REVERBERATING)
-SCENARIO_READING = [
-    "Conditional model output for the stated haircut: not a forecast, probability or observed loss.",
-    "The single-pass to reverberating range is model sensitivity, not a confidence interval.",
-    "Severing a link is a counterfactual edge removal, not an executable hedge.",
-    (
-        "coverage lists what the network leaves out. Omitted claims are usually positive, so the "
-        "totals usually understate exposure, but not always: published claims can be negative, "
-        "and the interbank figure that stands in for an unpublished total can exceed it."
-    ),
-]
-CHAIN_READING = (
-    "Route scores are first-order shares along one path; they are not additive and can sum to "
-    "more than the target's final distress."
-)
-STABILITY_READING = (
-    "Radius of the full core network; a scenario runs on its own reduced network. Below 1 does "
-    "not mean no system can fail under a large haircut. 0 means no loop of exposure among core "
-    "systems, including a quarter with no core-to-core links at all."
-)
-
 TOLERANCE = 1e-12
 MAX_ROUNDS = 10_000
 MAX_LIMIT = 50

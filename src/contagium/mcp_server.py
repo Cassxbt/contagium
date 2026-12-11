@@ -10,16 +10,11 @@ from functools import cache
 import relate
 from mcp.server.fastmcp import FastMCP
 
-from contagium import STORE
-from contagium.engine import (
-    CHAIN_READING,
-    SCENARIO_READING,
-    STABILITY_READING,
-    ChannelRefused,
-    Engine,
-)
+from contagium import STORE, results
+from contagium.engine import ChannelRefused, Engine
 
 STATEMENT_SECONDS = 10.0
+MAX_STATEMENT_SECONDS = 30.0
 GRACE_SECONDS = 5.0
 
 SCHEMA = """\
@@ -90,16 +85,12 @@ reverberating). Quote the band they return rather than computing contagion by ha
 what its `coverage` says the result leaves out.
 """
 
-mcp = FastMCP("contagium", instructions=SCHEMA)
+mcp = FastMCP("contagium", instructions=SCHEMA, log_level="WARNING")
 
 
 @cache
 def engine() -> Engine:
     return Engine(STORE)
-
-
-def provenance() -> dict:
-    return engine().provenance()
 
 
 async def _answer(call) -> dict:
@@ -119,9 +110,14 @@ def get_schema() -> str:
 
 
 @mcp.tool()
-async def read_cypher(query: str, params: dict | None = None) -> dict:
-    """Run one read-only Cypher statement against the store. Returns at most 200 rows; a
-    statement is stopped after 10 seconds."""
+async def read_cypher(
+    statement: str, parameters: dict | None = None, timeout_seconds: float = STATEMENT_SECONDS
+) -> dict:
+    """Run one read-only Cypher statement against the store, with the same arguments as Relate's
+    own read_cypher. Returns at most 200 rows; a statement is stopped after `timeout_seconds`
+    (at most 30)."""
+    if not 0 < timeout_seconds <= MAX_STATEMENT_SECONDS:
+        return {"error": f"timeout_seconds must be above 0 and at most {MAX_STATEMENT_SECONDS:.0f}"}
     worker = await asyncio.create_subprocess_exec(
         sys.executable,
         "-m",
@@ -130,21 +126,21 @@ async def read_cypher(query: str, params: dict | None = None) -> dict:
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.PIPE,
     )
-    request = json.dumps({"query": query, "params": params, "seconds": STATEMENT_SECONDS})
+    request = json.dumps({"query": statement, "params": parameters, "seconds": timeout_seconds})
     try:
         out, err = await asyncio.wait_for(
-            worker.communicate(request.encode()), STATEMENT_SECONDS + GRACE_SECONDS
+            worker.communicate(request.encode()), timeout_seconds + GRACE_SECONDS
         )
     except TimeoutError:
         worker.kill()
         await worker.wait()
         return {
-            "error": f"stopped after {STATEMENT_SECONDS:.0f} s; anchor the match on a code "
+            "error": f"stopped after {timeout_seconds:g} s; anchor the match on a code "
             "or quarter, or add LIMIT"
         }
     if worker.returncode != 0:
         lines = err.decode(errors="replace").strip().splitlines()
-        return {"error": lines[-1] if lines else "the query failed"}
+        return {"error": lines[-1] if lines else "the statement failed"}
     return json.loads(out)
 
 
@@ -172,36 +168,9 @@ async def run_scenario(
     scenario.
     """
 
-    def compute() -> dict:
-        low, high = engine().band(quarter, epicenter, shock, sever, epicenter_fails)
-        return {
-            "quarter": quarter,
-            "epicenter": low.epicenter,
-            "shock": shock,
-            "severed": [list(pair) for pair in low.severed],
-            "epicenter_fails": epicenter_fails,
-            "first_round_loss_usd_m": round(low.direct_usd_m, 1),
-            "total_loss_usd_m": {
-                "single_pass": round(low.total_usd_m, 1),
-                "reverberating": round(high.total_usd_m, 1),
-            },
-            "rounds": {"single_pass": low.rounds, "reverberating": high.rounds},
-            "systems": [
-                {
-                    "code": code,
-                    "first_round": round(float(low.h0[i]), 5),
-                    "single_pass": round(float(low.h[i]), 5),
-                    "reverberating": round(float(high.h[i]), 5),
-                }
-                for i, code in enumerate(low.codes)
-            ],
-            "coverage": low.coverage,
-            "note": "distress is the share of a system's equity lost",
-            "reading": SCENARIO_READING,
-            "provenance": provenance(),
-        }
-
-    return await _answer(compute)
+    return await _answer(
+        lambda: results.scenario(engine(), quarter, epicenter, shock, sever, epicenter_fails)
+    )
 
 
 @mcp.tool()
@@ -218,11 +187,9 @@ async def explain_chains(
     first (at most 50). Each chain's distress is the first-order share of the target's equity
     lost along it."""
     return await _answer(
-        lambda: {
-            **engine().explain(quarter, epicenter, shock, target, sever, epicenter_fails, limit),
-            "reading": CHAIN_READING,
-            "provenance": provenance(),
-        }
+        lambda: results.chains(
+            engine(), quarter, epicenter, shock, target, sever, epicenter_fails, limit
+        )
     )
 
 
@@ -230,9 +197,7 @@ async def explain_chains(
 async def exposure_loops(quarter: str, limit: int = 10) -> dict:
     """Three-way loops of interbank exposure, ranked by loop gain (the product of the weights),
     at most 50."""
-    return await _answer(
-        lambda: {"loops": engine().cycles(quarter, limit), "provenance": provenance()}
-    )
+    return await _answer(lambda: results.loops(engine(), quarter, limit))
 
 
 @mcp.tool()
@@ -241,37 +206,14 @@ async def stability(quarter: str | None = None) -> dict:
     computed with numpy; omit the quarter for every quarter that has core systems. A scenario is
     refused when the radius of the network it runs on (epicenter removed, links ring-fenced)
     reaches 1."""
-    if quarter is None:
-        return await _answer(
-            lambda: {
-                "spectral_radius": {
-                    q: round(rho, 4) for q, rho in engine().stability_series().items()
-                },
-                "reading": STABILITY_READING,
-                "provenance": provenance(),
-            }
-        )
-    return await _answer(
-        lambda: {
-            "quarter": quarter,
-            "spectral_radius": round(engine().stability(quarter), 4),
-            "reading": STABILITY_READING,
-            "provenance": provenance(),
-        }
-    )
+    return await _answer(lambda: results.stability(engine(), quarter))
 
 
 @mcp.tool()
 async def standing(quarter: str, code: str) -> dict:
     """Whether a jurisdiction's banking system can carry contagion in a quarter, and why not."""
 
-    def lookup() -> dict:
-        row = engine().standing(quarter, code)
-        if row is None:
-            raise ValueError(f"unknown jurisdiction {code}")
-        return {**row, "provenance": provenance()}
-
-    return await _answer(lookup)
+    return await _answer(lambda: results.standing(engine(), quarter, code))
 
 
 def main() -> None:
