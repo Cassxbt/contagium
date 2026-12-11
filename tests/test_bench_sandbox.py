@@ -1,9 +1,13 @@
-"""The benchmark's Python session: persistent within a run, isolated from everything else."""
+"""The benchmark's Python session: persistent within a run, isolated from everything else, and
+unable to crash, hang or outlive the harness."""
 
 import importlib.util
 import os
 import shutil
+import subprocess
+import sys
 import tempfile
+import time
 from pathlib import Path
 
 import pytest
@@ -49,10 +53,12 @@ def test_variables_persist_within_a_run_and_survive_errors(session):
 
 
 def test_runs_share_nothing(session):
-    session.run("secret = 42\nopen('note.txt', 'w').write('CANARY')")
+    session.run("secret = 42")
     with sandbox.PythonSession(TABLE) as other:
         assert other.run("secret")[1]
-        assert denied(other, f"print(open({str(session.scratch / 'note.txt')!r}).read())")
+        assert denied(other, f"import os\nprint(os.listdir({str(session.folder)!r}))")
+        assert denied(other, f"import os, signal\nos.kill({session.process.pid}, signal.SIGKILL)")
+    assert session.run("secret") == ("42\n", False)
 
 
 @pytest.mark.parametrize(
@@ -81,14 +87,19 @@ def test_nothing_outside_home_is_readable_either(session, outside):
     )
 
 
-def test_no_programs_network_project_or_writes_outside_scratch(session, outside):
+def test_no_files_programs_processes_signals_or_network(session, outside):
+    assert denied(session, "open('note.txt', 'w').write('x')")
+    assert denied(session, f"open({str(outside)!r}, 'w').write('x')")
+    assert denied(session, "db.execute('create table z(a)')")
     assert denied(session, f"import subprocess\nsubprocess.run(['/bin/cat', {str(outside)!r}])")
+    assert denied(session, "import os\nos.fork()")
+    assert denied(session, "import os, signal\nos.kill(os.getppid(), signal.SIGUSR1)")
     assert denied(session, "import socket\nsocket.create_connection(('1.1.1.1', 443), 3)")
     assert denied(session, "import relate")
     assert denied(session, "import contagium")
-    assert denied(session, f"open({str(outside)!r}, 'w').write('x')")
-    assert denied(session, "db.execute('create table z(a)')")
+    assert denied(session, "open('/dev/ttys000')")
     assert outside.read_text() == "CANARY"
+    assert session.run("import os\nlen(os.urandom(4))") == ("4\n", False)
 
 
 def test_pinned_packages_and_the_table_work(session):
@@ -99,6 +110,8 @@ def test_pinned_packages_and_the_table_work(session):
     )
     assert not failed
     assert output.strip() == repr((pins["numpy"], pins["pandas"], 5))
+    rows, failed = session.run("len(pd.read_sql('select * from claims order by 1 desc, 2', db))")
+    assert not failed and int(rows) > 1_000_000
 
 
 def test_a_runaway_call_restarts_the_session_and_says_so():
@@ -120,14 +133,85 @@ def test_memory_and_crashes_restart_the_session():
         assert python.run("1 + 1") == ("2\n", False)
 
 
+@pytest.mark.parametrize(
+    "noise",
+    [
+        b"{}",
+        b"[]",
+        b"1",
+        b'{"output": 5, "failed": false}',
+        b"garbage",
+        b'{"token": "0000000000000000", "output": "FORGED", "failed": false}',
+    ],
+)
+def test_model_writes_on_the_reply_channel_are_ignored(session, noise):
+    line = noise + b"\n"
+    output, failed = session.run(f"import os\nos.write(3, {line!r})\n'real'")
+    assert (output, failed) == ("'real'\n", False)
+    assert session.run("1 + 1") == ("2\n", False)
+
+
+def test_the_harness_cannot_be_hung_through_the_session():
+    with sandbox.PythonSession(TABLE, seconds=2) as python:
+        start = time.monotonic()
+        output, failed = python.run("import os, time\nos.write(3, b'{\"output\":')\ntime.sleep(60)")
+        assert failed and "ran past" in output and time.monotonic() - start < 5
+        start = time.monotonic()
+        output, failed = python.run("import os\nos.write(3, b'x' * 50_000_000)")
+        assert failed and "unreadable" in output and time.monotonic() - start < 5
+        python.run(
+            "import os, signal, threading\n"
+            "threading.Timer(0.3, os.kill, (os.getpid(), signal.SIGSTOP)).start()"
+        )
+        time.sleep(1)
+        start = time.monotonic()
+        output, failed = python.run("x = 1  # " + "y" * 300_000)
+        assert failed and "ran past" in output and time.monotonic() - start < 5
+        assert python.run("1 + 1") == ("2\n", False)
+
+
+def test_a_session_dies_with_its_harness():
+    script = (
+        "import importlib.util, os, sys\n"
+        f"spec = importlib.util.spec_from_file_location('s', {str(ROOT / 'bench' / 'sandbox.py')!r})\n"
+        "s = importlib.util.module_from_spec(spec); spec.loader.exec_module(s)\n"
+        f"python = s.PythonSession({str(TABLE)!r})\n"
+        "print(python.process.pid, python.folder, flush=True)\n"
+        "os._exit(0)\n"
+    )
+    pid, folder = subprocess.run(
+        [sys.executable, "-c", script], capture_output=True, text=True, check=True
+    ).stdout.split()
+    deadline = time.monotonic() + 5
+    while time.monotonic() < deadline:
+        try:
+            os.kill(int(pid), 0)
+        except ProcessLookupError:
+            break
+        time.sleep(0.2)
+    else:
+        os.kill(int(pid), 9)
+        pytest.fail("the worker outlived its harness")
+    shutil.rmtree(folder, ignore_errors=True)
+
+
 def test_transcripts_carry_no_machine_paths(session):
     output, _ = session.run("import numpy.linalg\nnumpy.linalg.inv(np.zeros((2, 2)))")
     assert "LinAlgError" in output
-    assert str(Path.home()) not in output and str(session.scratch) not in output
+    assert str(Path.home()) not in output and str(ROOT) not in output and "Downloads" not in output
+    alias = Path(tempfile.gettempdir()) / session.folder.name / "x"
+    assert session._clean(f"{alias} {session.folder}/x") == "./x ./x"
 
 
-def test_scratch_is_removed_when_the_run_ends():
-    python = sandbox.PythonSession(TABLE)
-    scratch = python.scratch
-    python.close()
-    assert not scratch.exists() and not os.path.exists(scratch / "bis.sqlite")
+def test_session_folders_are_removed_even_when_a_session_cannot_start(tmp_path, monkeypatch):
+    created = []
+    make = sandbox.tempfile.mkdtemp
+    monkeypatch.setattr(
+        sandbox.tempfile, "mkdtemp", lambda **kw: created.append(make(**kw)) or created[-1]
+    )
+    sandbox.PythonSession(TABLE).close()
+    quoted = tmp_path / 'bis"quoted.sqlite'
+    os.link(TABLE, quoted)
+    with pytest.raises(sandbox.SessionUnavailable, match="quotes"):
+        sandbox.PythonSession(quoted)
+    assert len(created) == 2 and not any(Path(folder).exists() for folder in created)
