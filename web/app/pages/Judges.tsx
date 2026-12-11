@@ -12,20 +12,20 @@ const RUBRIC: { criterion: string; points: number; look: { label: string; to: st
   {
     criterion: "Relate and connected context",
     points: 30,
-    look: { label: "Instrument → How this was computed, and the console", to: "/app?tab=console" },
+    look: { label: "Instrument: the statements Relate ran for the answer, and the console", to: "/app?tab=console#panel-console" },
     files: ["src/contagium/engine.py (the Cypher)", "web/src/cypher.js (the same Cypher, generated)", "web/src/worker.js"],
   },
   {
     criterion: "Functionality and completeness",
     points: 25,
     look: { label: "Recompute recorded Python answers in this tab", to: "/verify" },
-    files: ["web/test/parity.test.mjs (1,343 recorded cases)", "web/test/app.test.mjs (the built site)"],
+    files: ["web/test/parity.test.mjs (every recorded case; GATE=1 adds the full sweep)", "web/test/app.test.mjs (the built site)"],
   },
   {
     criterion: "Usefulness",
     points: 20,
     look: { label: "The opening screen and the refusal chapter", to: "/" },
-    files: ["src/contagium/results.py (the reading notes every answer carries)"],
+    files: ["src/contagium/results.py (the reading notes every answer carries, shown under How this was computed)"],
   },
   {
     criterion: "Documentation and reproducibility",
@@ -141,6 +141,7 @@ export function Judges() {
 
       <section className="judges-section">
         <h2 className="section-title">1 · Where each criterion is shown</h2>
+        <div className="table-scroll">
         <table className="ledger rubric">
           <thead>
             <tr>
@@ -163,6 +164,7 @@ export function Judges() {
             ))}
           </tbody>
         </table>
+        </div>
       </section>
 
       <section className="judges-section">
@@ -195,7 +197,8 @@ export function Judges() {
           )}
         </div>
         {(["Data refusals", "Input and read-only guards"] as const).map((group) => (
-          <table key={group} className="ledger attacks">
+          <div key={group} className="table-scroll">
+          <table className="ledger attacks">
             <caption>{group}</caption>
             <thead>
               <tr>
@@ -229,6 +232,7 @@ export function Judges() {
                 })}
             </tbody>
           </table>
+          </div>
         ))}
         {checks && <p className="answer">{checks}</p>}
         <p className="hint">

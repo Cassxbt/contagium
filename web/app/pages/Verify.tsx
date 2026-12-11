@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { differences } from "../../src/compare.js";
-import { report } from "../checks";
+import { report, useChecks } from "../checks";
 import { type Provenance } from "../model";
 import { RELATE_VERSION, asFailure, settings, useEngine } from "../engine";
 import { Link } from "../router";
@@ -38,9 +38,10 @@ export function Verify() {
       <p className="eyebrow">Verify</p>
       <h1 className="display">Check it here.</h1>
       <p className="lede">
-        This page checks this tab's data and engine against the Python package that built them. It is evidence that the data is
-        what it claims to be and that the browser computes what Python computes: not proof that the model predicts reality.
+        This page checks that this tab's data matches its own manifest and that the browser computes what the Python package
+        computes. It is not independent proof of where the data came from, and not proof that the model predicts reality.
       </p>
+      <Method />
       <Data />
       <Recompute />
       <GraphModel />
@@ -55,6 +56,45 @@ export function Verify() {
         </p>
       </section>
     </main>
+  );
+}
+
+/** The model in plain terms: what the data is, what one round does, and what it leaves out. */
+function Method() {
+  return (
+    <section className="verify-section" id="method">
+      <h2 className="section-title">1 · How the model works</h2>
+      <h3>The data</h3>
+      <p>
+        The Bank for International Settlements' consolidated banking statistics: for each reporting country, what its banks, as a
+        consolidated group wherever they book it, are owed by borrowers in every other country. Banks are grouped by the country of
+        their headquarters (nationality), not by where an office sits, and claims are on an ultimate-risk basis: a loan guaranteed by
+        a parent in another country counts against that country. These are country aggregates; there is no bank-level data. The
+        capital of each banking system is the reported capital line of those statistics, in US dollars at quarter-end exchange rates.
+      </p>
+      <h3>One round</h3>
+      <p>
+        A hypothetical write-off of a share of all claims on the epicentre gives each banking system a first-round loss, as a share
+        of its capital. Then a system that has lost a share of its capital passes the same share of every interbank claim on it to
+        its creditors, each weighted by how much of the creditor's capital that claim is. A share stops at 100%: a system cannot lose
+        more than all of its capital. This is DebtRank (Battiston et al., 2012), linear, with no default threshold, recovery,
+        seniority or netting.
+      </p>
+      <h3>One pass, and losses that keep circulating</h3>
+      <p>
+        In one pass (Battiston et al., 2012), each system passes its loss on once, so losses stop at the first loop. When losses keep
+        circulating (Bardoscia et al., 2015), every new increment keeps travelling, round after round, until nothing changes. The two
+        bound the model's sensitivity; the range is not a confidence interval. The total in dollars excludes the epicentre's own
+        banks.
+      </p>
+      <h3>What it leaves out</h3>
+      <ul>
+        <li>A country whose banks hold claims on the epicentre but which publishes no capital, or no interbank breakdown, is left out of propagation and listed with its reason.</li>
+        <li>A link between two modelled systems that no one published is treated as zero, so totals tend to understate.</li>
+        <li>Which systems are modelled changes from quarter to quarter, and amounts are in US dollars at each quarter's exchange rates, so totals from different quarters are not directly comparable.</li>
+        <li>When the epicentre's banks fail, claims on those banks are lost entirely and enter in the first propagation round; the first column then counts only the write-off of other claims.</li>
+      </ul>
+    </section>
   );
 }
 
@@ -85,7 +125,7 @@ function Data() {
 
   return (
     <section className="verify-section">
-      <h2 className="section-title">1 · The data in this tab</h2>
+      <h2 className="section-title">2 · The data in this tab</h2>
       <dl className="provenance">
         <dt>Source</dt>
         <dd>{provenance?.source ?? "—"}</dd>
@@ -99,8 +139,12 @@ function Data() {
       <p className="hint">
         Every file below was checked against its manifest digest when this tab loaded it, and the manifest against the extract
         this code was built for: damaged or mismatched data stops the engine instead of changing its answers. Re-hashing fetches
-        the files again and checks the bytes served now.
+        the files again and checks the bytes served now. Both checks are consistency with what this site serves, not independent
+        provenance: a server that replaced the data and its manifest together would pass them. The recompute below would not
+        pass it, and the independent check is yours to run on the repository:
       </p>
+      <pre>{`shasum -a 256 data/bis_cbs_extract.csv.gz    # expect ${provenance?.extract_sha256 ?? "the extract SHA-256 above"}`}</pre>
+      <div className="table-scroll">
       <table className="ledger">
         <thead>
           <tr>
@@ -119,6 +163,7 @@ function Data() {
           ))}
         </tbody>
       </table>
+      </div>
       <button type="button" className="quiet" onClick={rehash} disabled={!files.length}>
         Re-fetch and re-hash them now
       </button>
@@ -133,6 +178,15 @@ function Recompute() {
   const [state, setState] = useState<"idle" | "running" | "done" | "interrupted">("idle");
   const [mismatch, setMismatch] = useState<string | null>(null);
   const stop = useRef(false);
+  const earlier = useChecks();
+
+  // leaving the page ends the run, so it never keeps the engine busy behind another page
+  useEffect(
+    () => () => {
+      stop.current = true;
+    },
+    [],
+  );
 
   useEffect(() => {
     fetch(new URL("verify.json", new URL(import.meta.env.BASE_URL, location.origin)), { cache: "no-store" })
@@ -197,13 +251,23 @@ function Recompute() {
 
   return (
     <section className="verify-section">
-      <h2 className="section-title">2 · Recompute recorded Python answers in this tab</h2>
+      <h2 className="section-title">3 · Recompute recorded Python answers in this tab</h2>
       <p className="hint">
         {`The Python package recorded these ${fixture?.answers.length ?? "—"} answers; the browser engine computes each again here ` +
-          "and every field must match to one part in a billion, refusals word for word. The full record of 1,343 cases is checked by " +
-          "the test suite (web/test/parity.test.mjs in Node, browser.test.mjs in Chrome); that is reported by the project, not checked here."}
+          "and every field must match to one part in a billion, refusals word for word. The full record is checked by the test " +
+          "suite (web/test/parity.test.mjs in Node, browser.test.mjs in Chrome; GATE=1 adds the full sweep): that is reported by " +
+          "the project, not checked here."}
       </p>
-      {fixture && <p className="console-note">{`Fixture ${fixture.fixture.slice(0, 16)}… · made by ${fixture.made_by}`}</p>}
+      {fixture && (
+        <p className="console-note">{`Fixture ${fixture.fixture.slice(0, 16)}… as recorded by ${fixture.made_by}; the id is recorded, not recomputed here`}</p>
+      )}
+      {state === "idle" && earlier && earlier.completed > 0 && (
+        <p className="hint">
+          {`Earlier in this tab: ${earlier.passed} of ${earlier.completed} matched` +
+            (earlier.failed ? `, ${earlier.failed} differ` : "") +
+            (earlier.state === "interrupted" ? " (interrupted)." : ".")}
+        </p>
+      )}
       {mismatch && <p className="refusal">{`Not run: ${mismatch}.`}</p>}
       <div className="console-actions">
         <button type="button" className="action" onClick={run} disabled={!fixture || Boolean(mismatch) || state === "running" || boot.state !== "ready"}>
@@ -221,6 +285,7 @@ function Recompute() {
         </span>
       </div>
       {fixture && (
+        <div className="table-scroll">
         <table className="ledger recompute">
           <thead>
             <tr>
@@ -246,6 +311,7 @@ function Recompute() {
             })}
           </tbody>
         </table>
+        </div>
       )}
     </section>
   );
@@ -257,11 +323,14 @@ function GraphModel() {
   const n = (value: number | undefined) => (value === undefined ? "—" : count.format(value));
   return (
     <section className="verify-section">
-      <h2 className="section-title">3 · The graph, counted now</h2>
+      <h2 className="section-title">4 · The graph, counted now</h2>
       <div className="model">
         <div className="model-context">
-          <h3>Source graph, read-only</h3>
-          <p className="hint">Built in this tab from the verified files; only ever read.</p>
+          <h3>Source graph</h3>
+          <p className="hint">
+            Built in this tab from the verified files. After that, the only writes are each quarter's claims, loaded whole in one
+            transaction when a question needs them; scenarios and the console only read it.
+          </p>
           <table className="ledger">
             <tbody>
               {["Jurisdiction", "Quarter", "Dataset"].map((label) => (
@@ -291,6 +360,12 @@ function GraphModel() {
             side's banks, with weight w = exposure ÷ creditor equity, kept between 0 and 1. -[:STANDING]-&gt;(:Quarter): whether a system carries
             contagion that quarter, and its capital. -[:MISSING_INTERBANK]-&gt;: a link no one published.
           </p>
+          <pre className="schema">{SCHEMA}</pre>
+          <p className="hint">
+            The quarter is a property on each relationship rather than a node of its own, so one pair of systems carries up to 86
+            parallel EXPOSURE relationships. A query names its quarter inline, as <code>{"-[e:EXPOSURE {quarter: $q}]->"}</code>, which
+            Relate matches by index; filtering every relationship of a long path in a WHERE clause instead is far slower.
+          </p>
         </div>
         <div className="model-context">
           <h3>Scenario scratch graph</h3>
@@ -316,11 +391,28 @@ const RELATE: { feature: string; call: string; file: string }[] = [
   { feature: "Agents", call: "the same Cypher served read-only over MCP: contagium mcp", file: "src/contagium/mcp_server.py" },
 ];
 
+/** What this page computes in JavaScript rather than in Relate, so nothing is credited to the wrong place. */
+const NOT_RELATE: { feature: string; how: string; file: string }[] = [
+  { feature: "Total loss in dollars", how: "an exact floating-point sum over the per-system losses Relate returns", file: "web/src/engine.js" },
+  { feature: "Network stability ρ(W)", how: "the largest eigenvalue of the exposure matrix Relate reads, by ml-matrix", file: "web/src/engine.js" },
+  { feature: "Sentences and layout", how: "built from the returned numbers; no figure is computed in the page", file: "web/app/model.ts" },
+];
+
+const SCHEMA = `(:Jurisdiction {code, name})
+(:Quarter {id})   (:Dataset {source, retrieved_utc, sha256, extract_sha256})
+
+(:Jurisdiction)-[:CLAIM {quarter, usd_m, banks_usd_m, official_usd_m,
+                         nonbank_financial_usd_m, nonbank_private_usd_m}]->(:Jurisdiction)
+(:Jurisdiction)-[:EXPOSURE {quarter, usd_m, w}]->(:Jurisdiction)
+(:Jurisdiction)-[:STANDING {quarter, tier, refusal, equity_usd_m}]->(:Quarter)
+(:Jurisdiction)-[:MISSING_INTERBANK {quarter}]->(:Jurisdiction)`;
+
 function RelateHere() {
   return (
     <section className="verify-section">
-      <h2 className="section-title">{`4 · Relate in this page (@relate/relate-wasm ${RELATE_VERSION})`}</h2>
-      <table className="ledger">
+      <h2 className="section-title">{`5 · Relate in this page (@relate/relate-wasm ${RELATE_VERSION})`}</h2>
+      <div className="table-scroll">
+      <table className="ledger ledger-text">
         <thead>
           <tr>
             <th scope="col">Feature</th>
@@ -338,6 +430,28 @@ function RelateHere() {
           ))}
         </tbody>
       </table>
+      </div>
+      <h3>Not Relate</h3>
+      <div className="table-scroll">
+      <table className="ledger ledger-text">
+        <thead>
+          <tr>
+            <th scope="col">Feature</th>
+            <th scope="col">Computed in JavaScript as</th>
+            <th scope="col">Where</th>
+          </tr>
+        </thead>
+        <tbody>
+          {NOT_RELATE.map((row) => (
+            <tr key={row.feature}>
+              <th scope="row">{row.feature}</th>
+              <td>{row.how}</td>
+              <td>{row.file}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      </div>
       <p className="hint">
         The Cypher in the browser is generated from the Python package (<code>contagium export-web</code>), and a test fails if
         the two differ. See it run: <Link to="/app?tab=console">the console</Link>.
@@ -349,7 +463,7 @@ function RelateHere() {
 function Experiments() {
   return (
     <section className="verify-section">
-      <h2 className="section-title">5 · The experiments, as recorded</h2>
+      <h2 className="section-title">6 · The experiment, as recorded</h2>
       <h3>Experiment 1: a method-given reference condition</h3>
       <blockquote className="quote">
         In experiment 1, the same model answered 15 method-given tasks three times per arm. SQL plus Python and the Contagium
@@ -363,8 +477,6 @@ function Experiments() {
         Recorded in bench/RESULTS.md with all 90 transcripts in bench/runs/, including two independent reviews of the experiment
         and the limits they found.
       </p>
-      <h3>Experiment 2</h3>
-      <p className="hint">Not run yet. Its results will appear here when it has run, whichever way they point.</p>
     </section>
   );
 }
