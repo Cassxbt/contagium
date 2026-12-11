@@ -392,7 +392,8 @@ export function exactSum(values) {
       x = hi;
     }
     partials.length = i;
-    partials.push(x);
+    if (!Number.isFinite(x)) throw new RangeError("intermediate overflow in fsum");
+    if (x) partials.push(x);
   }
   let n = partials.length;
   if (n === 0) return 0;

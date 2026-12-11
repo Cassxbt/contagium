@@ -49,6 +49,9 @@ test("the exact sum is correctly rounded", () => {
   assert.equal(exactSum([0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1]), 1);
   assert.equal(exactSum([1e100, 1, -1e100]), 1);
   assert.equal(exactSum([]), 0);
+  assert.ok(Object.is(exactSum([-0]), 0) && Object.is(exactSum([-0, -0]), 0));
+  assert.throws(() => exactSum([1e308, 1e308]), /intermediate overflow/);
+  assert.throws(() => exactSum([1e308, 1e308, -1e308]), /intermediate overflow/);
 });
 
 test("the spectral radius is exact to 1e-6, even on an acyclic matrix whose true radius is 0", () => {
