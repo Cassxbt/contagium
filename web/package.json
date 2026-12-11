@@ -1,0 +1,16 @@
+{
+  "name": "contagium-web",
+  "private": true,
+  "type": "module",
+  "description": "Contagium in the browser: the same Relate graph and Cypher, run by Relate's WebAssembly build.",
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "@relate/relate-wasm": "1.6.0",
+    "ml-matrix": "6.15.1"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
