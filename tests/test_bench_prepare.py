@@ -39,3 +39,34 @@ def test_the_tool_environment_matches_its_pins():
     if not prepare.TOOL_PYTHON.exists():
         pytest.skip("run python bench/prepare.py")
     assert prepare._installed(prepare.TOOL_PYTHON) == prepare._pinned()
+
+
+def test_a_table_from_other_inputs_is_rebuilt(tmp_path, monkeypatch):
+    table = tmp_path / "bis.sqlite"
+    prepare.build_table(table)
+    built = table.stat().st_mtime_ns
+    assert prepare.build_table(table).stat().st_mtime_ns == built
+    record = prepare._record(table)
+    record.write_text(record.read_text().replace(prepare._inputs()["extract_sha256"], "0" * 64))
+    prepare.build_table(table)
+    assert table.stat().st_mtime_ns != built
+    assert prepare._record(table).read_text().count("0" * 64) == 0
+    record.unlink()
+    rebuilt = table.stat().st_mtime_ns
+    prepare.build_table(table)
+    assert table.stat().st_mtime_ns != rebuilt
+
+
+def test_an_extra_package_in_the_tool_environment_is_a_mismatch(monkeypatch):
+    import json
+    import subprocess
+
+    listing = {**prepare._pinned(), "pip": "26.0", "requests": "2.40.0"}
+
+    def fake_run(*_, **__):
+        return subprocess.CompletedProcess([], 0, stdout=json.dumps(listing))
+
+    monkeypatch.setattr(prepare.subprocess, "run", fake_run)
+    assert prepare._installed(Path("python")) == {**prepare._pinned(), "requests": "2.40.0"}
+    del listing["requests"]
+    assert prepare._installed(Path("python")) == prepare._pinned()

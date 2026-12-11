@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import csv
 import gzip
+import hashlib
 import json
 import sqlite3
 import subprocess
@@ -22,6 +23,8 @@ from contagium.observations import is_country
 TABLE = ROOT / "cache" / "bis.sqlite"
 EXTRACT = ROOT / "data" / "bis_cbs_extract.csv.gz"
 NAMES = ROOT / "data" / "names.json"
+# pip may be present to install the pins; nothing else may be
+TOOLING = {"pip"}
 LIST_PACKAGES = (
     "import importlib.metadata as m, json; "
     "print(json.dumps({d.metadata['Name'].lower(): d.version for d in m.distributions()}))"
@@ -29,8 +32,12 @@ LIST_PACKAGES = (
 
 
 def build_table(path: Path = TABLE) -> Path:
-    """The extract as one SQLite table, reporting countries only, plus jurisdiction names."""
-    if path.exists():
+    """The extract as one SQLite table, reporting countries only, plus jurisdiction names. A table
+    is reused only when its record shows it was built from the current extract and names, and is
+    rebuilt otherwise. The record sits beside the table, where agent code cannot read it."""
+    record = _record(path)
+    inputs = _inputs()
+    if path.exists() and record.exists() and json.loads(record.read_text()) == inputs:
         return path
     path.parent.mkdir(parents=True, exist_ok=True)
     partial = path.with_suffix(".partial")
@@ -62,8 +69,21 @@ def build_table(path: Path = TABLE) -> Path:
     db.executemany("INSERT INTO names VALUES (?, ?)", json.loads(NAMES.read_text()).items())
     db.commit()
     db.close()
-    partial.rename(path)
+    record.unlink(missing_ok=True)
+    partial.replace(path)
+    record.write_text(json.dumps(inputs, indent=2) + "\n")
     return path
+
+
+def _record(table: Path) -> Path:
+    return table.with_name(table.name + ".source.json")
+
+
+def _inputs() -> dict[str, str]:
+    return {
+        "extract_sha256": hashlib.sha256(EXTRACT.read_bytes()).hexdigest(),
+        "names_sha256": hashlib.sha256(NAMES.read_bytes()).hexdigest(),
+    }
 
 
 def build_tool_environment(python: Path = TOOL_PYTHON) -> Path:
@@ -98,7 +118,7 @@ def _pinned() -> dict[str, str]:
 
 
 def _installed(python: Path) -> dict[str, str]:
-    """Versions of the pinned packages as the tool interpreter sees them."""
+    """Every package the tool interpreter can import, with its version, besides pip."""
     listing = subprocess.run(
         [
             str(python),
@@ -111,7 +131,7 @@ def _installed(python: Path) -> dict[str, str]:
         text=True,
     )
     installed = json.loads(listing.stdout)
-    return {name: installed.get(name) for name in _pinned()}
+    return {name: version for name, version in installed.items() if name not in TOOLING}
 
 
 def main() -> None:
