@@ -7,11 +7,13 @@ store. Writes web/test/expected.json; `--gate` adds the broad sweep run before t
 from __future__ import annotations
 
 import json
+import math
+import random
 import sys
 from pathlib import Path
 
 from contagium import STORE, results
-from contagium.engine import ChannelRefused, Engine
+from contagium.engine import CORE_EXPOSURES, ChannelRefused, Engine
 
 OUT = Path(__file__).with_name("expected.json")
 LATEST = "2026-Q2"
@@ -64,7 +66,62 @@ def quick_cases() -> list[list]:
         ["chains", LATEST, "IT", 0.3, "JP", None, False, 10],
         ["loops", LATEST, 0],
     ]
+    # shocks whose first-round loss sits on a rounding boundary, found by the partner reviews
+    for shock in (5.1760385139750366e-8, 1.0869680879347577e-6, 0.00010357253066464048, 0.10351978683218307):
+        for nearby in (math.nextafter(shock, 0), shock, math.nextafter(shock, 1)):
+            cases.append(["scenario", LATEST, "IT", nearby, None, False])
+    cases += [
+        ["scenario", LATEST, "IT", True, None, False],
+        ["scenario", LATEST, "IT", "0.3", None, False],
+        ["scenario", LATEST, "IT", 0.3, [123], False],
+        ["scenario", LATEST, "IT", 0.3, [{"a": "GB", "b": "FR"}], False],
+        ["scenario", LATEST, "IT", 0.3, [["GB", None]], False],
+        ["scenario", LATEST, "IT", 0.3, [[1.0]], False],
+        ["scenario", LATEST, "IT", 0.3, "GBFR", False],
+        ["scenario", LATEST, 5, 0.3, None, False],
+        ["scenario", LATEST, "IT", 0.3, None, "yes"],
+        ["chains", LATEST, "IT", 0.3, 7, None, False, 10],
+        ["standing", LATEST, None],
+    ]
     return cases
+
+
+def sweep_cases(engine: Engine, count: int = 400) -> list[list]:
+    """Seeded random scenarios and chains: any core quarter and epicenter, shocks from 1e-9 to 1,
+    up to three severed links, with and without the epicenter failing."""
+    rng = random.Random(20261211)
+    quarters = [r["id"] for r in engine._query("MATCH (q:Quarter) WHERE q.core_systems > 0 RETURN q.id AS id ORDER BY id", {})]
+    cases = []
+    for i in range(count):
+        quarter = rng.choice(quarters)
+        edges = engine._query(CORE_EXPOSURES, {"q": quarter})
+        core = sorted({e["a"] for e in edges} | {e["b"] for e in edges})
+        if not core:
+            continue
+        epicenter = rng.choice(core)
+        shock = 10 ** rng.uniform(-9, 0)
+        sever = [[e["a"], e["b"]] for e in rng.sample(edges, min(len(edges), rng.randint(0, 3)))]
+        fails = rng.random() < 0.3
+        if i % 4 == 3 and len(core) > 1:
+            target = rng.choice([c for c in core if c != epicenter])
+            cases.append(["chains", quarter, epicenter, shock, target, sever, fails, rng.randint(1, 50)])
+        else:
+            cases.append(["scenario", quarter, epicenter.lower() if i % 7 == 0 else epicenter, shock, sever, fails])
+    return cases
+
+
+def sums() -> list[list]:
+    """Arrays and their math.fsum: mixed signs, magnitudes from 1e-12 to 1e12, and cancellation."""
+    rng = random.Random(7)
+    out = []
+    for _ in range(500):
+        values = [rng.choice((-1, 1)) * 10 ** rng.uniform(-12, 12) for _ in range(rng.randint(1, 60))]
+        if rng.random() < 0.3:
+            values += [-v for v in rng.sample(values, len(values) // 2)]
+        rng.shuffle(values)
+        out.append([values, math.fsum(values)])
+    out += [[[0.1] * 10, math.fsum([0.1] * 10)], [[1e100, 1.0, -1e100], 1.0], [[], 0.0]]
+    return out
 
 
 def gate_cases(engine: Engine) -> list[list]:
@@ -78,6 +135,7 @@ def gate_cases(engine: Engine) -> list[list]:
     )
     cases = [["scenario", LATEST, code, shock, None, False] for code in codes for shock in (0.1, 0.3, 1.0)]
     cases += [["scenario", LATEST, code, 0.3, None, True] for code in core]
+    cases += sweep_cases(engine)
     for quarter in ("2013-Q4", "2016-Q4", "2020-Q1", "2023-Q2"):
         cases += [["scenario", quarter, code, 0.3, None, False] for code in core]
         cases.append(["loops", quarter, 50])
@@ -112,7 +170,7 @@ def main() -> None:
     quick = quick_cases()
     cases = quick + (gate_cases(engine) if "--gate" in sys.argv else [])
     answers = [answer(engine, case) for case in cases]
-    OUT.write_text(json.dumps({"quick": len(quick), "answers": answers}, allow_nan=False))
+    OUT.write_text(json.dumps({"quick": len(quick), "answers": answers, "sums": sums()}, allow_nan=False))
     print(f"{OUT.name}: {len(answers)} cases, {sum('error' in a for a in answers)} refusals or errors")
 
 

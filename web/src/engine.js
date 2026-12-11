@@ -55,16 +55,15 @@ export class Engine {
     }
   }
 
-  standing(quarter, code) {
+  standing(quarter, jurisdiction) {
     this.#quarter(quarter);
-    const rows = this.#graph.query(ENGINE.STANDING, { q: quarter, code: code.toUpperCase() });
+    const rows = this.#graph.query(ENGINE.STANDING, { q: quarter, code: code(jurisdiction) });
     return rows.length ? rows[0] : null;
   }
 
   async #scenario(quarter, epicenter, shock, sever, fails, use) {
-    if (!(typeof shock === "number" && shock > 0 && shock <= 1)) {
-      throw new InputError("shock is a haircut between 0 and 1");
-    }
+    checkShock(shock);
+    checkFails(fails);
     this.#requireCore(quarter);
     const standing = this.standing(quarter, epicenter);
     if (standing === null) throw new InputError(`unknown jurisdiction ${epicenter}`);
@@ -90,7 +89,8 @@ export class Engine {
     const severed = new Set(sever.map(([a, b]) => `${a}>${b}`));
     const w = matrix(codes, edges.filter((e) => !severed.has(`${e.a}>${e.b}`)));
     const rho = spectralRadius(w);
-    if (rho >= 1) {
+    // written so that a radius that is not a number is refused too
+    if (!(rho < 1)) {
       throw new ChannelRefused("UNSTABLE_CHANNEL", `spectral radius ${rho.toFixed(3)} in ${quarter}`);
     }
     const db = this.#graph.limit(new this.#RelateDb());
@@ -115,7 +115,7 @@ export class Engine {
     if (![SINGLE_PASS, REVERBERATING].includes(variant)) {
       throw new InputError(`variant must be one of ('${SINGLE_PASS}', '${REVERBERATING}')`);
     }
-    epicenter = epicenter.toUpperCase();
+    epicenter = code(epicenter);
     sever = pairs(sever);
     return this.#scenario(quarter, epicenter, shock, sever, fails, (db, coverage, w) => {
       let rounds = 1;
@@ -156,8 +156,8 @@ export class Engine {
   }
 
   async explain(quarter, epicenter, shock, target, sever = null, fails = false, limit = 10) {
-    epicenter = epicenter.toUpperCase();
-    target = target.toUpperCase();
+    epicenter = code(epicenter);
+    target = code(target);
     checkLimit(limit);
     if (target === epicenter) throw new InputError("the target must differ from the epicenter");
     this.#requireCore(quarter);
@@ -200,7 +200,7 @@ export class Engine {
 export async function scenario(engine, quarter, epicenter, shock, sever = null, fails = false) {
   quarter = quarter || engine.latestQuarter();
   const [low, high] = await engine.band(quarter, epicenter, shock, sever, fails);
-  const foreign = (r, values) => sum(values.filter((_, i) => r.codes[i] !== r.epicenter));
+  const foreign = (r, values) => exactSum(values.filter((_, i) => r.codes[i] !== r.epicenter));
   const direct = foreign(low, low.h0.map((h, i) => h * low.equity[i]));
   return {
     quarter,
@@ -262,27 +262,34 @@ export function standing(engine, quarter, code) {
 
 // The pieces engine.py builds outside Cypher.
 
+// Inputs arrive as JSON, so each is checked for its JSON type; the words match engine.py's.
+
+function code(value) {
+  if (typeof value !== "string") throw new InputError("a jurisdiction is given by its code, such as 'GB'");
+  return value.toUpperCase();
+}
+
+function checkShock(shock) {
+  if (!(typeof shock === "number" && shock > 0 && shock <= 1)) {
+    throw new InputError("shock is a haircut between 0 and 1");
+  }
+}
+
+function checkFails(fails) {
+  if (typeof fails !== "boolean") throw new InputError("epicenter_fails is true or false");
+}
+
 function pairs(sever) {
+  const malformed = () => new InputError("a ring-fence is a list of [creditor, debtor] pairs of codes");
+  if (sever !== null && sever !== undefined && !Array.isArray(sever)) throw malformed();
   const out = [];
-  for (const pair of sever || []) {
-    if (typeof pair === "string" || !Array.isArray(pair) || pair.length !== 2) {
-      throw new InputError(`a ring-fence is [creditor, debtor], got ${pyRepr(pair)}`);
-    }
-    const link = [String(pair[0]).toUpperCase(), String(pair[1]).toUpperCase()];
+  for (const pair of sever ?? []) {
+    if (!Array.isArray(pair) || pair.length !== 2) throw malformed();
+    if (!pair.every((c) => typeof c === "string")) throw malformed();
+    const link = [pair[0].toUpperCase(), pair[1].toUpperCase()];
     if (!out.some(([a, b]) => a === link[0] && b === link[1])) out.push(link);
   }
   return out;
-}
-
-/** How Python prints a value, so error messages read the same in both engines. */
-function pyRepr(value) {
-  if (Array.isArray(value)) return `[${value.map(pyRepr).join(", ")}]`;
-  if (typeof value === "string") {
-    return value.includes("'") && !value.includes('"') ? `"${value}"` : `'${value.replaceAll("'", "\\'")}'`;
-  }
-  if (value === null || value === undefined) return "None";
-  if (typeof value === "boolean") return value ? "True" : "False";
-  return String(value);
 }
 
 function checkLimit(limit) {
@@ -330,15 +337,15 @@ function coverageOf(seed, holders, missing, epicenter, shock) {
     .filter((h) => modelled.has(h.code) && !h.has_claim)
     .map((h) => h.code)
     .sort();
-  const floors = fallbacks(seed, epicenter);
+  const standIns = fallbacks(seed, epicenter);
   const links = missing.map((m) => [m.creditor, m.debtor]);
   return {
     systems_modelled: [...modelled].filter((c) => c !== epicenter).sort(),
     missing_interbank_links: links,
-    totals_unpublished: floors,
+    totals_unpublished: standIns,
     no_claims_published: unpublished,
     excluded_holders: excluded,
-    complete: !(links.length || floors.length || unpublished.length || excluded.length),
+    complete: !(links.length || standIns.length || unpublished.length || excluded.length),
   };
 }
 
@@ -361,13 +368,49 @@ export function spectralRadius(w) {
   return Math.max(...eigen.realEigenvalues.map((re, i) => Math.hypot(re, eigen.imaginaryEigenvalues[i])));
 }
 
-function sum(values) {
-  return values.reduce((total, v) => total + v, 0);
+/**
+ * The correctly rounded sum of the values: CPython's math.fsum, which engine.py uses, so both
+ * engines give the same float and therefore the same rounded figure.
+ */
+export function exactSum(values) {
+  if (!values.every(Number.isFinite)) return values.reduce((total, v) => total + v, 0);
+  const partials = [];
+  for (let x of values) {
+    let i = 0;
+    for (let y of partials) {
+      if (Math.abs(x) < Math.abs(y)) [x, y] = [y, x];
+      const hi = x + y;
+      const lo = y - (hi - x);
+      if (lo) partials[i++] = lo;
+      x = hi;
+    }
+    partials.length = i;
+    partials.push(x);
+  }
+  let n = partials.length;
+  if (n === 0) return 0;
+  let hi = partials[--n];
+  let lo = 0;
+  while (n > 0) {
+    const x = hi;
+    const y = partials[--n];
+    hi = x + y;
+    lo = y - (hi - x);
+    if (lo) break;
+  }
+  // round half to even across the remaining partials, as CPython does
+  if (n > 0 && ((lo < 0 && partials[n - 1] < 0) || (lo > 0 && partials[n - 1] > 0))) {
+    const y = lo * 2;
+    const x = hi + y;
+    if (y === x - hi) hi = x;
+  }
+  return hi;
 }
 
 /** Python's round(): the exact binary value, rounded to `digits` places, ties to even. */
 export function pyRound(value, digits) {
-  if (!Number.isFinite(value)) return value;
+  // from 2^52 up every float is a whole number, which Python returns unchanged
+  if (!Number.isFinite(value) || Math.abs(value) >= 2 ** 52) return value;
   const exact = Math.abs(value).toFixed(100);
   const point = exact.indexOf(".");
   const kept = exact.slice(0, point + 1 + digits);

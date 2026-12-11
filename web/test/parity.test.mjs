@@ -8,13 +8,23 @@ import { test } from "node:test";
 
 import init, { RelateDb } from "@relate/relate-wasm";
 
-import { ChannelRefused, Engine, InputError, chains, loops, scenario, stability, standing } from "../src/engine.js";
+import {
+  ChannelRefused,
+  Engine,
+  InputError,
+  chains,
+  exactSum,
+  loops,
+  scenario,
+  stability,
+  standing,
+} from "../src/engine.js";
 import { Graph } from "../src/graph.js";
 import { differences } from "./compare.mjs";
 
 const web = new URL("../", import.meta.url);
-const read = async (name) => JSON.parse(readFileSync(new URL(`public/data/${name}`, web), "utf8"));
-const { answers: expected } = JSON.parse(readFileSync(new URL("test/expected.json", web), "utf8"));
+const read = async (name) => new Uint8Array(readFileSync(new URL(`public/data/${name}`, web)));
+const { answers: expected, sums } = JSON.parse(readFileSync(new URL("test/expected.json", web), "utf8"));
 const calls = { scenario, chains, loops, stability, standing };
 
 await init({ module_or_path: readFileSync(new URL("node_modules/@relate/relate-wasm/relate_bg.wasm", web)) });
@@ -39,4 +49,9 @@ test(`the browser engine matches the Python package on ${expected.length} cases`
     if (found.length) failures.push(`${JSON.stringify(call)}\n    ${found.slice(0, 5).join("\n    ")}`);
   }
   assert.equal(failures.length, 0, `${failures.length} cases differ:\n${failures.slice(0, 20).join("\n")}`);
+});
+
+test(`the exact sum gives math.fsum's float, bit for bit, on ${sums.length} arrays`, () => {
+  const differ = sums.filter(([values, fsum]) => !Object.is(exactSum(values), fsum));
+  assert.deepEqual(differ, []);
 });
