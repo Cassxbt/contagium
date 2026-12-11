@@ -57,6 +57,18 @@ def test_a_table_from_other_inputs_is_rebuilt(tmp_path, monkeypatch):
     assert table.stat().st_mtime_ns != rebuilt
 
 
+def test_a_damaged_record_or_table_is_rebuilt(tmp_path):
+    table = tmp_path / "bis.sqlite"
+    prepare.build_table(table)
+    whole = digest(table)
+    prepare._record(table).write_text("{")
+    prepare.build_table(table)
+    assert digest(table) == whole
+    table.write_bytes(b"not a table")
+    prepare.build_table(table)
+    assert digest(table) == whole
+
+
 def test_an_extra_package_in_the_tool_environment_is_a_mismatch(monkeypatch):
     import json
     import subprocess

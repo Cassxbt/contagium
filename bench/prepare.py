@@ -33,11 +33,12 @@ LIST_PACKAGES = (
 
 def build_table(path: Path = TABLE) -> Path:
     """The extract as one SQLite table, reporting countries only, plus jurisdiction names. A table
-    is reused only when its record shows it was built from the current extract and names, and is
-    rebuilt otherwise. The record sits beside the table, where agent code cannot read it."""
+    is reused only when its record shows it was built from the current extract and names and has
+    not changed since, and is rebuilt otherwise. The record sits beside the table, where agent code
+    cannot read it."""
     record = _record(path)
     inputs = _inputs()
-    if path.exists() and record.exists() and json.loads(record.read_text()) == inputs:
+    if _built_from(path, record) == inputs:
         return path
     path.parent.mkdir(parents=True, exist_ok=True)
     partial = path.with_suffix(".partial")
@@ -71,7 +72,7 @@ def build_table(path: Path = TABLE) -> Path:
     db.close()
     record.unlink(missing_ok=True)
     partial.replace(path)
-    record.write_text(json.dumps(inputs, indent=2) + "\n")
+    record.write_text(json.dumps({**inputs, "table_sha256": _sha256(path)}, indent=2) + "\n")
     return path
 
 
@@ -80,10 +81,21 @@ def _record(table: Path) -> Path:
 
 
 def _inputs() -> dict[str, str]:
-    return {
-        "extract_sha256": hashlib.sha256(EXTRACT.read_bytes()).hexdigest(),
-        "names_sha256": hashlib.sha256(NAMES.read_bytes()).hexdigest(),
-    }
+    return {"extract_sha256": _sha256(EXTRACT), "names_sha256": _sha256(NAMES)}
+
+
+def _built_from(table: Path, record: Path) -> dict | None:
+    """The inputs the record names, if the table is still the one recorded."""
+    try:
+        recorded = json.loads(record.read_text())
+        built = isinstance(recorded, dict) and recorded.pop("table_sha256", None) == _sha256(table)
+    except (OSError, ValueError):
+        return None
+    return recorded if built else None
+
+
+def _sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def build_tool_environment(python: Path = TOOL_PYTHON) -> Path:
