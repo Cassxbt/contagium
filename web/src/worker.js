@@ -47,6 +47,7 @@ self.onmessage = async ({ data: { id, call, args } }) => {
     if (call === "open") result = await open(...args);
     else if (call === "cypher") result = await graph.read(...args);
     else if (call === "counts") result = graph.counts();
+    else if (call === "exposures") result = engine.exposures();
     else result = await answers[call](engine, ...args);
     self.postMessage({ id, result });
   } catch (error) {

@@ -302,4 +302,7 @@ test("a start reports each step as it ends, and the tab counts what it has loade
   assert.deepEqual(counts.relationships, { ...store.relationships, CLAIM: store.claims_latest });
   assert.equal(counts.claims_in_archive, store.relationships.CLAIM);
   assert.deepEqual(counts.claims_loaded, ["2026-Q2"]);
+  const exposures = await ask("exposures");
+  assert.equal(exposures.result.length, store.relationships.EXPOSURE);
+  assert.deepEqual(Object.keys(exposures.result[0]).sort(), ["a", "b", "quarter", "w"]);
 });

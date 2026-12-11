@@ -217,6 +217,11 @@ export class Engine {
     return spectralRadius(matrix(codesOf(edges), edges));
   }
 
+  /** Every quarter's interbank exposures, for replaying the network over time. */
+  exposures() {
+    return this.#graph.query(ENGINE.ALL_EXPOSURES);
+  }
+
   stabilitySeries() {
     const byQuarter = new Map(this.#graph.query(ENGINE.CORE_QUARTERS).map((r) => [r.id, []]));
     for (const edge of this.#graph.query(ENGINE.ALL_EXPOSURES)) byQuarter.get(edge.quarter).push(edge);

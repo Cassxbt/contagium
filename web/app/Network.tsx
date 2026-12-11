@@ -23,12 +23,12 @@ const PLACES: Record<string, [number, number]> = {
   IN: [585, 430], JP: [640, 120], KR: [612, 190], TW: [618, 285], AU: [600, 430],
 };
 
-function place(code: string, index: number): [number, number] {
+export function place(code: string, index: number): [number, number] {
   return PLACES[code] ?? [60 + (index % 9) * 70, HEIGHT - 12];
 }
 
 /** A curve from a to b that bends to its right, so the two directions of a pair never overlap. */
-function arc([x1, y1]: [number, number], [x2, y2]: [number, number], r1: number, r2: number, bend = 0.12) {
+export function arc([x1, y1]: [number, number], [x2, y2]: [number, number], r1: number, r2: number, bend = 0.12) {
   const dx = x2 - x1;
   const dy = y2 - y1;
   const length = Math.hypot(dx, dy) || 1;
