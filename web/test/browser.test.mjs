@@ -45,14 +45,14 @@ before(async () => {
   page = await (await browser.newContext()).newPage();
   await page.goto(`http://127.0.0.1:${server.address().port}/test/browser/index.html`);
   await page.waitForFunction(() => window.ready);
-  timing.readyMs = await page.evaluate(async () => {
+  timing.readyMs = await page.evaluate(async (statementMs) => {
     await window.engine.open({
       wasm: "/node_modules/@relate/relate-wasm/relate_bg.wasm",
       data: `${location.origin}/public/data/`,
-      statementMs: 3_000,
+      statementMs,
     });
     return performance.now();
-  });
+  }, STATEMENT_MS);
 });
 
 after(async () => {
@@ -145,7 +145,9 @@ test("a runaway statement times out without blocking the page", { skip }, async 
   const { answer, ms } = await timed("cypher", RUNAWAY);
   timing.timeoutMs = ms;
   assert.match(answer.error?.message ?? "", /timed out/);
-  assert.ok(ms <= STATEMENT_MS + 1_000, `stopped after ${ms} ms`);
+  // Relate checks its deadline coarsely: 28 idle runs stopped at 1.15-1.62x the limit, and this
+  // statement runs past 15 s when it does not stop. Twice the limit tells the two apart.
+  assert.ok(ms <= 2 * STATEMENT_MS, `stopped after ${ms} ms`);
   timing.stallDuringRunawayMs = await page.evaluate(() => window.stall);
   assert.ok(timing.stallDuringRunawayMs <= 50, `the page stalled ${timing.stallDuringRunawayMs} ms`);
   assert.ok((await ask("scenario", "2026-Q2", "IT", 0.3, null, false)).result);
