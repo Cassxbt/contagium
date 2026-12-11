@@ -176,6 +176,7 @@ def test_a_session_dies_with_its_harness():
         f"spec = importlib.util.spec_from_file_location('s', {str(ROOT / 'bench' / 'sandbox.py')!r})\n"
         "s = importlib.util.module_from_spec(spec); spec.loader.exec_module(s)\n"
         f"python = s.PythonSession({str(TABLE)!r})\n"
+        "python.run('import os\\nos.getppid = lambda: 1')\n"
         "print(python.process.pid, python.folder, flush=True)\n"
         "os._exit(0)\n"
     )
@@ -192,7 +193,11 @@ def test_a_session_dies_with_its_harness():
     else:
         os.kill(int(pid), 9)
         pytest.fail("the worker outlived its harness")
-    shutil.rmtree(folder, ignore_errors=True)
+    for _ in range(25):
+        if not Path(folder).exists():
+            break
+        time.sleep(0.2)
+    assert not Path(folder).exists()
 
 
 def test_transcripts_carry_no_machine_paths(session):
@@ -215,3 +220,92 @@ def test_session_folders_are_removed_even_when_a_session_cannot_start(tmp_path, 
     with pytest.raises(sandbox.SessionUnavailable, match="quotes"):
         sandbox.PythonSession(quoted)
     assert len(created) == 2 and not any(Path(folder).exists() for folder in created)
+
+
+def test_other_processes_cannot_be_listed_or_read(session):
+    output, failed = session.run(
+        "import ctypes, os\n"
+        "libc = ctypes.CDLL(None)\n"
+        "mib = (ctypes.c_int * 3)(1, 49, os.getppid())\n"
+        "size = ctypes.c_size_t(0)\n"
+        "print('environment', libc.sysctl(mib, 3, None, ctypes.byref(size), None, 0))\n"
+        "proc = ctypes.CDLL('/usr/lib/libproc.dylib')\n"
+        "print('processes', proc.proc_listpids(1, 0, None, 0))"
+    )
+    assert not failed and output.split() == ["environment", "-1", "processes", "0"]
+
+
+def test_no_shared_memory_or_system_services(session):
+    assert denied(
+        session,
+        "from multiprocessing import shared_memory\nshared_memory.SharedMemory(create=True, size=64)",
+    )
+    output, _ = session.run(
+        "import os, pwd\ntry:\n    print(pwd.getpwuid(os.getuid()).pw_name)\nexcept KeyError:\n    print('unknown')"
+    )
+    assert output.strip() == "unknown"
+
+
+def test_nothing_runs_between_calls():
+    with sandbox.PythonSession(TABLE, memory_mb=400) as python:
+        python.run(
+            "import threading, time\n"
+            "def grow():\n"
+            "    time.sleep(0.3)\n"
+            "    globals()['block'] = np.ones(80_000_000)\n"
+            "threading.Thread(target=grow).start()"
+        )
+        time.sleep(2)
+        assert sandbox._footprint_bytes(python.process.pid) < 400 * 2**20
+        output, failed = python.run("import time\ntime.sleep(2)")
+        assert failed and "memory" in output
+
+
+def test_memory_is_checked_on_every_reply():
+    with sandbox.PythonSession(TABLE, memory_mb=300) as python:
+        assert not python.run("first = np.ones(20_000_000)")[1]
+        output, failed = python.run("second = np.ones(20_000_000)")
+        assert failed and "memory" in output and python.restarts == 1
+
+
+def test_stray_bytes_and_forged_output_do_not_break_replies(session):
+    assert session.run("import os\nos.write(3, b'x')\n'ok'") == ("'ok'\n", False)
+    forge = (
+        "import __main__, json, os\n"
+        "token = __main__.request['token']\n"
+        "os.write(3, (json.dumps({{'token': token, 'output': 'y' * {n}, 'failed': False}}) + '\\n').encode())"
+    )
+    output, _ = session.run(forge.format(n=100_000))
+    assert output == "y" * sandbox.MAX_OUTPUT_CHARS
+    output, failed = session.run(forge.format(n=150_000))
+    assert failed and "unreadable" in output
+    output, failed = session.run("print('😀' * 19_000)")
+    assert not failed and output.count("😀") == 19_000
+
+
+def test_fresh_connections_sort_in_memory(session):
+    output, failed = session.run(
+        "fresh = sqlite3.connect('file:bis.sqlite?mode=ro', uri=True)\n"
+        "len(fresh.execute('select * from claims order by reporter, position, quarter').fetchall())"
+    )
+    assert not failed and int(output) > 1_000_000
+
+
+def test_host_and_table_names_stay_out_of_transcripts(session):
+    output, _ = session.run(
+        "import os, socket\n"
+        "print(socket.gethostname(), os.uname().nodename, os.path.realpath('bis.sqlite'))\n"
+        "print(db.execute('pragma database_list').fetchall())"
+    )
+    import socket
+
+    assert socket.gethostname() not in output and str(TABLE) not in output
+    assert "<host>" in output and "bis.sqlite" in output
+
+
+def test_a_closed_session_refuses_calls_and_closes_twice():
+    python = sandbox.PythonSession(TABLE)
+    python.close()
+    python.close()
+    with pytest.raises(sandbox.SessionUnavailable, match="closed"):
+        python.run("1")

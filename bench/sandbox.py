@@ -5,7 +5,15 @@ Each run gets its own session. The interpreter comes from a separate environment
 pinned packages in sandbox-requirements.txt, so the project and its graph database cannot be
 imported. The macOS sandbox lets the session read only the interpreter, that environment, the
 system libraries, a few devices, the table and its own working folder. It cannot write files,
-reach the network, start or fork processes, or signal any process but itself.
+reach the network, start or fork processes, signal or inspect any process but itself, look up
+system services, or share memory with anything.
+
+Between calls the worker is stopped, so nothing it started can run while the model thinks. A
+guardian process outside the sandbox kills the worker if the harness dies.
+
+The reply token only separates the worker's replies from other bytes on the channel. Code in the
+session runs in the worker's process and can always misreport its own output; it cannot reach
+anything else.
 """
 
 from __future__ import annotations
@@ -17,7 +25,9 @@ import secrets
 import select
 import shutil
 import signal
+import socket
 import subprocess
+import sys
 import tempfile
 import time
 from pathlib import Path
@@ -29,37 +39,40 @@ REQUIREMENTS = Path(__file__).with_name("sandbox-requirements.txt")
 SECONDS = 30
 MEMORY_MB = 1_500
 MAX_OUTPUT_CHARS = 20_000
-# a reply is JSON-escaped output; anything larger is not a reply from the worker
-MAX_REPLY_BYTES = 8 * MAX_OUTPUT_CHARS + 4_096
+# a reply is JSON with UTF-8 text; the worst character, an escaped control code, takes 6 bytes
+MAX_REPLY_BYTES = 6 * MAX_OUTPUT_CHARS + 4_096
 DEVICES = ("/dev", "/dev/null", "/dev/zero", "/dev/random", "/dev/urandom")
 
 PRELUDE = """\
 import sqlite3
 import numpy as np
 import pandas as pd
+
+_connect = sqlite3.connect
+
+
+def _in_memory_connect(*args, **kwargs):
+    connection = _connect(*args, **kwargs)
+    connection.execute("PRAGMA temp_store = MEMORY")
+    return connection
+
+
+sqlite3.connect = _in_memory_connect
 db = sqlite3.connect("file:bis.sqlite?mode=ro", uri=True)
-db.execute("PRAGMA temp_store = MEMORY")
 """
 
 WORKER = r"""
-import ast, contextlib, io, json, os, sys, threading, time, traceback
-protocol = os.fdopen(os.dup(1), "w")
+import ast, contextlib, io, json, os, sys, traceback
+protocol = os.fdopen(os.dup(1), "w", encoding="utf-8")
 quiet = os.open(os.devnull, os.O_WRONLY)
 os.dup2(quiet, 1)
 os.dup2(quiet, 2)
-parent = os.getppid()
-
-def orphaned():
-    while os.getppid() == parent:
-        time.sleep(1)
-    os._exit(1)
-
-threading.Thread(target=orphaned, daemon=True).start()
 namespace = {"__name__": "__main__"}
 exec(PRELUDE, namespace)
 
 def send(token, output, failed):
-    protocol.write(json.dumps({"token": token, "output": output, "failed": failed}) + "\n")
+    reply = {"token": token, "output": output, "failed": failed}
+    protocol.write("\n" + json.dumps(reply, ensure_ascii=False) + "\n")
     protocol.flush()
 
 send("ready", "", False)
@@ -80,6 +93,18 @@ for line in sys.stdin:
             failed = True
             traceback.print_exception(error.with_traceback(error.__traceback__.tb_next))
     send(request["token"], output.getvalue()[:LIMIT], failed)
+"""
+
+GUARDIAN = r"""
+import os, shutil, signal, sys, time
+harness, worker, folder = int(sys.argv[1]), int(sys.argv[2]), sys.argv[3]
+while os.getppid() == harness:
+    time.sleep(0.5)
+try:
+    os.killpg(worker, signal.SIGKILL)
+except OSError:
+    pass
+shutil.rmtree(folder, ignore_errors=True)
 """
 
 LIBPROC = ctypes.CDLL("/usr/lib/libproc.dylib")
@@ -131,6 +156,13 @@ def profile(folder: Path, table: Path, python: Path) -> str:
         "(deny process-exec)"
         f"(allow process-exec (literal {_quoted(interpreter)}) (literal {_quoted(python)}))"
         "(deny signal)(allow signal (target self))"
+        # other processes' arguments, environment and listing; the interpreter needs the host name,
+        # so transcripts have it replaced instead
+        "(deny process-info*)(allow process-info* (target self))"
+        '(deny sysctl-read (sysctl-name-prefix "kern.proc"))'
+        "(deny mach-lookup)"
+        "(deny ipc-posix-shm*)(deny ipc-posix-sem)"
+        "(deny ipc-sysv-shm)(deny ipc-sysv-sem)(deny ipc-sysv-msg)"
     )
 
 
@@ -164,20 +196,27 @@ class PythonSession:
         self.seconds = seconds
         self.memory_mb = memory_mb
         self.restarts = 0
+        self.process = self.guardian = None
         created = tempfile.mkdtemp(prefix="contagium-session-")
         self.folder = Path(created).resolve()
+        host = socket.gethostname()
         aliases = {
             created: ".",
             str(self.folder): ".",
+            str(self.table): "bis.sqlite",
+            str(Path(table)): "bis.sqlite",
             str(TOOL_PYTHON.parents[1]): "<python>",
             str(TOOL_PYTHON.resolve().parents[1]): "<python>",
             str(Path.home()): "~",
+            host: "<host>",
+            host.split(".")[0]: "<host>",
         }
         self._aliases = sorted(aliases.items(), key=lambda pair: -len(pair[0]))
         try:
             (self.folder / "bis.sqlite").symlink_to(self.table)
             self._start()
         except BaseException:
+            self._stop()
             shutil.rmtree(self.folder, ignore_errors=True)
             raise
 
@@ -189,13 +228,18 @@ class PythonSession:
 
     def run(self, code: str) -> tuple[str, bool]:
         """Run code in the session; returns (output, failed)."""
+        if self.process is None:
+            raise SessionUnavailable("the session is closed")
         token = secrets.token_hex(8)
         deadline = time.monotonic() + self.seconds
+        self._signal(signal.SIGCONT)
         problem = self._write(json.dumps({"code": code, "token": token}).encode() + b"\n", deadline)
         reply, problem = (None, problem) if problem else self._read(token, deadline)
         if problem:
             return self._restart(problem)
-        return self._clean(reply["output"]) or "(no output)", reply["failed"]
+        self._signal(signal.SIGSTOP)
+        output = self._clean(reply["output"][:MAX_OUTPUT_CHARS])
+        return output or "(no output)", reply["failed"]
 
     def close(self) -> None:
         self._stop()
@@ -213,6 +257,21 @@ class PythonSession:
             env={"PATH": "/usr/bin:/bin", "HOME": str(self.folder)},
             start_new_session=True,
         )
+        self.guardian = subprocess.Popen(
+            [
+                sys.executable,
+                "-I",
+                "-c",
+                GUARDIAN,
+                str(os.getpid()),
+                str(self.process.pid),
+                str(self.folder),
+            ],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,
+        )
         os.set_blocking(self.process.stdin.fileno(), False)
         os.set_blocking(self.process.stdout.fileno(), False)
         self._buffer = b""
@@ -220,6 +279,7 @@ class PythonSession:
         if problem:
             self._stop()
             raise SessionUnavailable(f"the Python session did not start: {problem}")
+        self._signal(signal.SIGSTOP)
 
     def _write(self, data: bytes, deadline: float) -> str | None:
         stdin = self.process.stdin.fileno()
@@ -238,6 +298,8 @@ class PythonSession:
     def _read(self, token: str, deadline: float) -> tuple[dict | None, str | None]:
         stdout = self.process.stdout.fileno()
         while time.monotonic() < deadline:
+            if self._over_memory():
+                return None, f"it used more than {self.memory_mb} MB of memory"
             if select.select([stdout], [], [], 0.25)[0]:
                 try:
                     chunk = os.read(stdout, 65_536)
@@ -249,12 +311,21 @@ class PythonSession:
                 while b"\n" in self._buffer:
                     line, self._buffer = self._buffer.split(b"\n", 1)
                     if reply := _reply(line, token):
+                        if self._over_memory():
+                            return None, f"it used more than {self.memory_mb} MB of memory"
                         return reply, None
                 if len(self._buffer) > MAX_REPLY_BYTES:
                     return None, "the session's reply was unreadable"
-            if _footprint_bytes(self.process.pid) / 2**20 > self.memory_mb:
-                return None, f"it used more than {self.memory_mb} MB of memory"
         return None, f"it ran past {self.seconds} s"
+
+    def _over_memory(self) -> bool:
+        return _footprint_bytes(self.process.pid) / 2**20 > self.memory_mb
+
+    def _signal(self, number: int) -> None:
+        try:
+            os.kill(self.process.pid, number)
+        except ProcessLookupError:
+            pass
 
     def _restart(self, problem: str) -> tuple[str, bool]:
         self._stop()
@@ -263,17 +334,23 @@ class PythonSession:
         return f"error: {problem}; the session was restarted and earlier variables are gone", True
 
     def _stop(self) -> None:
-        try:
-            os.killpg(self.process.pid, signal.SIGKILL)
-        # macOS answers EPERM when the group has only exited, unreaped processes left
-        except (ProcessLookupError, PermissionError):
-            pass
-        self.process.wait()
-        self.process.stdin.close()
-        self.process.stdout.close()
+        if self.process is not None:
+            try:
+                os.killpg(self.process.pid, signal.SIGKILL)
+            # macOS answers EPERM when the group has only exited, unreaped processes left
+            except (ProcessLookupError, PermissionError):
+                pass
+            self.process.wait()
+            self.process.stdin.close()
+            self.process.stdout.close()
+            self.process = None
+        if self.guardian is not None:
+            self.guardian.kill()
+            self.guardian.wait()
+            self.guardian = None
 
     def _clean(self, output: str) -> str:
-        # keep this machine's paths out of transcripts
+        # keep this machine's paths and names out of transcripts
         for path, alias in self._aliases:
             output = output.replace(path, alias)
         return output
