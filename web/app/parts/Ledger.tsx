@@ -1,7 +1,10 @@
 // Every system's loss in one table: the network drawn as numbers, so nothing depends on reading a
 // picture. Excluded holders stay in it, hatched, with whatever the engine could still say.
 
-import { bn, percent, points, secondhand, share } from "../model";
+import { bn, points, reason, secondhand, share } from "../model";
+
+/** A share, marked where the model caps it: a system cannot lose more than all of its capital. */
+const cell = (value: number) => (value >= 1 ? "100% (cap)" : share(value));
 import type { Snapshot } from "../snapshot";
 
 export function Ledger({ snapshot, onTarget }: { snapshot: Snapshot; onTarget: (code: string) => void }) {
@@ -10,17 +13,22 @@ export function Ledger({ snapshot, onTarget }: { snapshot: Snapshot; onTarget: (
   const rows = [...scenario.systems]
     .filter((s) => s.code !== scenario.epicenter)
     .sort((a, b) => secondhand(b) - secondhand(a) || b.reverberating - a.reverberating);
+  const fails = scenario.epicenter_fails;
   return (
+    <div className="table-scroll">
     <table className="ledger">
-      <caption>{`Loss as a share of each system's equity · ${scenario.quarter}`}</caption>
+      <caption>
+        {`Loss as a share of each banking system's capital · ${scenario.quarter}` +
+          (fails ? " · with the epicentre's banks failing, claims on those banks count in propagation, not in the first column" : "")}
+      </caption>
       <thead>
         <tr>
-          <th scope="col">System</th>
-          <th scope="col">Direct</th>
+          <th scope="col">Banks headquartered in</th>
+          <th scope="col">{fails ? "From the write-off" : "Direct"}</th>
           <th scope="col">Single pass</th>
           <th scope="col">Reverberating</th>
           <th scope="col">Secondhand</th>
-          <th scope="col">Equity</th>
+          <th scope="col">Capital</th>
         </tr>
       </thead>
       <tbody>
@@ -31,9 +39,9 @@ export function Ledger({ snapshot, onTarget }: { snapshot: Snapshot; onTarget: (
                 <span className="ledger-code">{row.code}</span> {names[row.code] ?? row.code}
               </button>
             </th>
-            <td>{percent(row.first_round)}</td>
-            <td>{percent(row.single_pass)}</td>
-            <td>{percent(row.reverberating)}</td>
+            <td>{cell(row.first_round)}</td>
+            <td>{cell(row.single_pass)}</td>
+            <td>{cell(row.reverberating)}</td>
             <td>{points(secondhand(row))}</td>
             <td>{equity.has(row.code) ? bn(equity.get(row.code)!) : "—"}</td>
           </tr>
@@ -45,13 +53,16 @@ export function Ledger({ snapshot, onTarget }: { snapshot: Snapshot; onTarget: (
             </th>
             <td>{holder.direct_share_not_propagated === null ? "—" : share(holder.direct_share_not_propagated)}</td>
             <td colSpan={4}>
+              {`Left out: ${reason(holder.refusal)} `}
               <code>{holder.refusal}</code>
-              {holder.direct_share_not_propagated === null ? " · not modelled" : " · direct share only, not propagated"}
+              {(holder.claims_usd_m === null ? "" : ` · ${bn(holder.claims_usd_m)} of claims on the epicentre`) +
+                (holder.direct_share_not_propagated === null ? "" : " · direct share only, not propagated")}
             </td>
           </tr>
         ))}
       </tbody>
     </table>
+    </div>
   );
 }
 
@@ -83,8 +94,8 @@ export function RangeBar({ snapshot }: { snapshot: Snapshot }) {
         </text>
       </svg>
       <figcaption>
-        {`Total loss ${bn(low)} (single pass) to ${bn(high)} (reverberating, ${scenario.rounds.reverberating} iterations). ` +
-          "Model sensitivity, not a confidence interval."}
+        {`Total loss ${bn(low)} (one pass) to ${bn(high)} (losses keep circulating, ${scenario.rounds.reverberating} rounds). ` +
+          "The range is the model's sensitivity, not a confidence interval."}
       </figcaption>
     </figure>
   );

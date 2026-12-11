@@ -2,6 +2,8 @@
 // equity; the filled area is the share of it lost; the thin ring marks the direct share. Italy, as
 // the source of the shock, is a separate mark. Every drawn line is a row the engine returned.
 
+import { useId } from "react";
+
 import type { Snapshot } from "./snapshot";
 import { type Pair, type Scenario, bn, percent } from "./model";
 
@@ -59,6 +61,9 @@ const shareOf = (view: View, result: { first_round: number; single_pass: number;
 
 export function NetworkFigure({ snapshot, view, scope, scenario = snapshot.scenario, onLink }: Props) {
   const { network, route, names } = snapshot;
+  const id = useId();
+  const flow = `${id}flow`;
+  const caption = `${id}caption`;
   const results = new Map(scenario.systems.map((s) => [s.code, s]));
   const equity = network.systems.map((s) => s.equity_usd_m);
   const largest = Math.max(...equity);
@@ -83,9 +88,9 @@ export function NetworkFigure({ snapshot, view, scope, scenario = snapshot.scena
 
   return (
     <figure className="network" aria-label="The banking network this scenario ran on">
-      <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} role="img" aria-labelledby="network-caption">
+      <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} role="img" aria-labelledby={caption}>
         <defs>
-          <marker id="flow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <marker id={flow} viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
             <path d="M0,0 L8,4 L0,8 z" className="flow-head" />
           </marker>
         </defs>
@@ -117,7 +122,7 @@ export function NetworkFigure({ snapshot, view, scope, scenario = snapshot.scena
             if (!a || !b) return null;
             return (
               <path key={`${creditor}>${debtor}`} d={arc(a.at, b.at, a.r, b.r).d} className="link link-unknown">
-                <title>{`${names[creditor] ?? creditor} on ${names[debtor] ?? debtor}: not published, so unknown, not zero`}</title>
+                <title>{`${names[creditor] ?? creditor} on ${names[debtor] ?? debtor}: not published, so the model leaves this link out`}</title>
               </path>
             );
           })}
@@ -133,11 +138,11 @@ export function NetworkFigure({ snapshot, view, scope, scenario = snapshot.scena
             : network.links.find((l) => l.creditor === creditor && l.debtor === debtor)?.usd_m;
           return (
             <g key={`${creditor}>${debtor}`} className={cut ? "leg leg-cut" : seed ? "leg leg-seed" : "leg"}>
-              <path d={d} markerEnd={cut ? undefined : "url(#flow)"} />
+              <path d={d} markerEnd={cut ? undefined : `url(#${flow})`} />
               <text x={mid[0] + side[0] * 14} y={mid[1] + side[1] * 14 - 3} textAnchor={anchor} className="leg-label">
                 <tspan>{`${creditor} on ${debtor}${cut ? " · removed" : ""}`}</tspan>
                 <tspan x={mid[0] + side[0] * 14} dy={13}>
-                  {`${amount == null ? "—" : bn(amount)} · ${seed ? "all claims" : "interbank"}`}
+                  {`${amount == null ? "—" : bn(amount)} · ${seed ? (network.epicenter_fails ? "claims other than on its banks" : "all claims") : "interbank"}`}
                 </tspan>
               </text>
             </g>
@@ -178,13 +183,13 @@ export function NetworkFigure({ snapshot, view, scope, scenario = snapshot.scena
           );
         })}
       </svg>
-      <figcaption id="network-caption" className="network-caption">
+      <figcaption id={caption} className="network-caption">
         {
           {
             focused: `Focused view: the strongest route into ${snapshot.target ?? "—"}. The calculation uses all ${network.links.length} links.`,
             full: `All ${network.links.length} interbank links among the ${network.systems.length} modelled systems, each curving to its right from creditor to debtor.`,
             nodes: `The ${network.systems.length} modelled systems; the calculation runs over ${network.links.length} interbank links between them.`,
-            gaps: `Dashed: the ${network.unpublished_links.length} links between modelled systems that no one published. Unknown, not zero.`,
+            gaps: `Dashed: the ${network.unpublished_links.length} links between modelled systems that no one published. The model leaves them out, as if zero, which tends to understate losses.`,
           }[scope]
         }{" "}
         Circle area is equity{clamped ? " (the smallest are enlarged to stay visible)" : ""}; the filled area is the share lost
