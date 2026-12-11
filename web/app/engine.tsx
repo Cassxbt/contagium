@@ -46,11 +46,22 @@ export interface Boot {
   failure: EngineFailure | null;
 }
 
+/** One statement the engine ran for an answer: its name in cypher.js, how often, and how long in all. */
+export interface Step {
+  name: string;
+  count: number;
+  ms: number;
+}
+
+export type Traced<T> = { result: T; trace: Step[] };
+
 interface EngineContextValue {
   boot: Boot;
   counts: Counts | null;
   /** Ask the engine once per distinct question; repeated questions share the first answer. */
   ask: <T>(name: string, ...args: unknown[]) => Promise<T>;
+  /** As `ask`, with the statements the engine ran when it first answered. */
+  askTraced: <T>(name: string, ...args: unknown[]) => Promise<Traced<T>>;
   /** Ask without keeping the answer: for questions whose answer depends on what is loaded. */
   call: <T>(name: string, ...args: unknown[]) => Promise<T>;
   refreshCounts: () => void;
@@ -60,17 +71,19 @@ interface EngineContextValue {
 
 const EngineContext = createContext<EngineContextValue | null>(null);
 
-const answers = new Map<string, Promise<unknown>>();
+const answers = new Map<string, Promise<Traced<unknown>>>();
 
-function ask<T>(name: string, ...args: unknown[]): Promise<T> {
+function askTraced<T>(name: string, ...args: unknown[]): Promise<Traced<T>> {
   const key = JSON.stringify([name, args]);
   if (!answers.has(key)) {
-    const answer = engine.call(name, ...args) as Promise<T>;
+    const answer = engine.traced(name, ...args) as Promise<Traced<unknown>>;
     answer.catch(() => answers.delete(key));
     answers.set(key, answer);
   }
-  return answers.get(key) as Promise<T>;
+  return answers.get(key) as Promise<Traced<T>>;
 }
+
+const ask = <T,>(name: string, ...args: unknown[]) => askTraced<T>(name, ...args).then((answer) => answer.result);
 
 const call = <T,>(name: string, ...args: unknown[]) => engine.call(name, ...args) as Promise<T>;
 
@@ -86,7 +99,8 @@ export function EngineProvider({ children }: { children: ReactNode }) {
 
   const start = useCallback((live: () => boolean, state: Boot["state"], opening: () => Promise<unknown>) => {
     const started = performance.now();
-    setBoot({ ...BOOTING, state });
+    // a restart keeps the quarters it knew, so nothing written meanwhile loses its quarter
+    setBoot((b) => ({ ...BOOTING, state, latest: b.latest, quarters: b.quarters }));
     setCounts(null);
     engine.onprogress = (step: Progress) => live() && setBoot((b) => ({ ...b, steps: [...b.steps, step] }));
     return opening().then(
@@ -121,7 +135,10 @@ export function EngineProvider({ children }: { children: ReactNode }) {
     await start(() => true, "restarting", () => engine.cancel());
   }, [start]);
 
-  const value = useMemo(() => ({ boot, counts, ask, call, refreshCounts, cancel }), [boot, counts, refreshCounts, cancel]);
+  const value = useMemo(
+    () => ({ boot, counts, ask, askTraced, call, refreshCounts, cancel }),
+    [boot, counts, refreshCounts, cancel],
+  );
   return <EngineContext.Provider value={value}>{children}</EngineContext.Provider>;
 }
 

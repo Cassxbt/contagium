@@ -5,7 +5,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { type EngineFailure, asFailure, useEngine } from "./engine";
+import { type EngineFailure, type Step, type Traced, asFailure, useEngine } from "./engine";
 import { type Chain, type Chains, type Network, type Pair, type Scenario, pickTarget } from "./model";
 
 export interface Inputs {
@@ -38,15 +38,29 @@ export interface Snapshot {
   cutLink: Pair | null;
   /** The answer with that link removed. */
   ifCut: Scenario | null;
+  /** Every statement the engine ran to produce this answer, merged across its calls. */
+  trace: Step[];
   ms: number;
 }
 
-type Ask = <T>(name: string, ...args: unknown[]) => Promise<T>;
+type AskTraced = <T>(name: string, ...args: unknown[]) => Promise<Traced<T>>;
+
+/** Thrown between engine calls when a newer request has replaced this one. */
+class Superseded extends Error {}
+
+function merge(steps: Step[]): Step[] {
+  const all = new Map<string, Step>();
+  for (const step of steps) {
+    const seen = all.get(step.name) ?? { name: step.name, count: 0, ms: 0 };
+    all.set(step.name, { name: step.name, count: seen.count + step.count, ms: seen.ms + step.ms });
+  }
+  return [...all.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+}
 
 export const sameCuts = (a: Pair[], b: Pair[]) =>
   a.length === b.length && a.every(([x, y], i) => b[i][0] === x && b[i][1] === y);
 
-async function traced(ask: Ask, args: unknown[]): Promise<{ chains: Chain[]; refused: EngineFailure | null }> {
+async function traced(ask: <T>(name: string, ...args: unknown[]) => Promise<T>, args: unknown[]): Promise<{ chains: Chain[]; refused: EngineFailure | null }> {
   try {
     return { chains: (await ask<Chains>("chains", ...args)).chains, refused: null };
   } catch (error) {
@@ -56,8 +70,15 @@ async function traced(ask: Ask, args: unknown[]): Promise<{ chains: Chain[]; ref
   }
 }
 
-export async function gather(ask: Ask, inputs: Inputs): Promise<Snapshot> {
+export async function gather(askTraced: AskTraced, inputs: Inputs, current: () => boolean = () => true): Promise<Snapshot> {
   const start = performance.now();
+  const steps: Step[] = [];
+  const ask = async <T,>(name: string, ...args: unknown[]): Promise<T> => {
+    if (!current()) throw new Superseded("a newer request replaced this one");
+    const answer = await askTraced<T>(name, ...args);
+    steps.push(...answer.trace);
+    return answer.result;
+  };
   const { epicenter, shock, fails, cuts } = inputs;
   const baseline = await ask<Scenario>("scenario", inputs.quarter, epicenter, shock, null, fails);
   const quarter = baseline.quarter;
@@ -90,13 +111,14 @@ export async function gather(ask: Ask, inputs: Inputs): Promise<Snapshot> {
     route,
     cutLink,
     ifCut,
+    trace: merge(steps),
     ms: performance.now() - start,
   };
 }
 
 /** The snapshot shown for the latest inputs requested, starting with `initial` once the engine is ready. */
 export function useSnapshot(initial: Inputs) {
-  const { boot, ask } = useEngine();
+  const { boot, askTraced } = useEngine();
   const [shown, setShown] = useState<Snapshot | null>(null);
   const [pending, setPending] = useState<Inputs | null>(initial);
   const [failure, setFailure] = useState<{ inputs: Inputs; failure: EngineFailure } | null>(null);
@@ -108,7 +130,7 @@ export function useSnapshot(initial: Inputs) {
       wanted.current = inputs;
       const id = ++latest.current;
       setPending(inputs);
-      gather(ask, inputs).then(
+      gather(askTraced, inputs, () => id === latest.current).then(
         (snapshot) => {
           if (id !== latest.current) return;
           setShown(snapshot);
@@ -116,13 +138,13 @@ export function useSnapshot(initial: Inputs) {
           setPending(null);
         },
         (error) => {
-          if (id !== latest.current) return;
+          if (id !== latest.current || error instanceof Superseded) return;
           setFailure({ inputs, failure: asFailure(error) });
           setPending(null);
         },
       );
     },
-    [ask],
+    [askTraced],
   );
 
   // Ask again whenever the engine (re)starts: a cancel rejects whatever was on its way.
