@@ -113,6 +113,15 @@ LIBC = ctypes.CDLL(None)
 PT_KILL = 8
 REAP_SECONDS = 5
 FOOTPRINT_OFFSET = 72  # ri_phys_footprint in struct rusage_info_v0
+PROC_PIDTBSDINFO = 3
+PROC_FLAG_TRACED = 0x2  # pbi_flags, the first field of struct proc_bsdinfo
+
+
+def _traced(pid: int) -> bool:
+    info = ctypes.create_string_buffer(256)
+    if LIBPROC.proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, info, len(info)) <= 0:
+        return False
+    return bool(int.from_bytes(info.raw[:4], "little") & PROC_FLAG_TRACED)
 
 
 def _footprint_bytes(pid: int) -> int:
@@ -168,11 +177,63 @@ def profile(folder: Path, table: Path, python: Path) -> str:
         # hardware serial and UUID, network interfaces and addresses, and preferences
         "(deny iokit-open)(deny iokit-get-properties)(deny system-socket)"
         "(deny user-preference-read)"
-        '(deny sysctl-read (sysctl-name-prefix "net.route") (sysctl-name "kern.uuid")'
-        ' (sysctl-name "kern.bootsessionuuid") (sysctl-name "kern.hostid") (sysctl-name "hw.model"))'
+        '(deny sysctl-read (sysctl-name-prefix "net.route")'
+        ' (sysctl-name-prefix "net.link.generic.system.port_used")'
+        ' (sysctl-name "kern.uuid") (sysctl-name "kern.bootsessionuuid") (sysctl-name "kern.hostid")'
+        ' (sysctl-name "kern.bootuuid") (sysctl-name "kern.apfsprebootuuid")'
+        ' (sysctl-name "kern.targetsystemvolgroupuuid") (sysctl-name "kern.kernelcacheuuid")'
+        ' (sysctl-name "kern.filesetuuid") (sysctl-name "kern.ipc.io_policy.uuid")'
+        ' (sysctl-name "hw.model") (sysctl-name "hw.targettype") (sysctl-name "hw.target"))'
         "(deny ipc-posix-shm*)(deny ipc-posix-sem)"
         "(deny ipc-sysv-shm)(deny ipc-sysv-sem)(deny ipc-sysv-msg)"
     )
+
+
+def _reap(process: subprocess.Popen) -> None:
+    """Collect a killed worker. Code that asked to be traced makes the harness its tracer as well as
+    its parent: the worker reports stops instead of dying, may ignore a first kill, and its exit is
+    reported once to each role. So kill on every pass and collect until nothing is left."""
+    deadline = time.monotonic() + REAP_SECONDS
+    while time.monotonic() < deadline:
+        try:
+            pid, status = os.waitpid(process.pid, os.WNOHANG)
+        except ChildProcessError:
+            return
+        if pid and (os.WIFEXITED(status) or os.WIFSIGNALED(status)):
+            process.returncode = os.waitstatus_to_exitcode(status)
+            continue
+        LIBC.ptrace(PT_KILL, process.pid, None, 0)
+        try:
+            os.kill(process.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        time.sleep(0.02)
+    raise SessionUnavailable(f"the Python worker {process.pid} could not be stopped")
+
+
+def _identity_patterns() -> list[tuple[re.Pattern, str]]:
+    """This machine's host name, hardware addresses and network addresses in the text forms code
+    usually prints them in. The sandbox cannot hide them: a plain socket's ioctl reads them."""
+    patterns = []
+    host = socket.gethostname()
+    for name in sorted({host, host.split(".")[0]}, key=len, reverse=True):
+        parts = [re.escape(part) for part in re.split(r"[-_. ]", name) if part]
+        if len("".join(parts)) < 4:
+            continue
+        body = "[-_. ]?".join(parts)
+        # a short name is only replaced as a whole word, so it cannot eat into ordinary words
+        pattern = body if len(name) >= 8 else rf"(?<![\w-]){body}(?![\w-])"
+        patterns.append((re.compile(pattern, re.IGNORECASE), "<host>"))
+    listing = subprocess.run(["/sbin/ifconfig"], capture_output=True, text=True, check=False).stdout
+    for mac in sorted(set(re.findall(r"\bether ([0-9a-f:]{17})", listing))):
+        if mac != "00:00:00:00:00:00":
+            octets = mac.split(":")
+            patterns.append((re.compile("[-:]?".join(octets), re.IGNORECASE), "<mac>"))
+    for address in sorted(set(re.findall(r"\binet6? ([0-9a-f:.]+)", listing))):
+        if address not in ("127.0.0.1", "::1"):
+            pattern = rf"(?<![\w.:]){re.escape(address)}(?![\w:]|\.\d)"
+            patterns.append((re.compile(pattern, re.IGNORECASE), "<address>"))
+    return patterns
 
 
 def _reply(line: bytes, token: str) -> dict | None:
@@ -219,24 +280,15 @@ class PythonSession:
             str(Path.home()): "~",
         }
         self._aliases = sorted(aliases.items(), key=lambda pair: -len(pair[0]))
-        host = socket.gethostname()
-        names = {name for name in (host, host.split(".")[0]) if len(name) >= 4}
-        self._hosts = (
-            re.compile(
-                "|".join(
-                    rf"(?<![\w-]){re.escape(n)}(?![\w-])"
-                    for n in sorted(names, key=len, reverse=True)
-                )
-            )
-            if names
-            else None
-        )
+        self._identity = _identity_patterns()
         try:
             (self.folder / "bis.sqlite").symlink_to(self.table)
             self._start()
         except BaseException:
-            self._stop()
-            shutil.rmtree(self.folder, ignore_errors=True)
+            try:
+                self._stop()
+            finally:
+                shutil.rmtree(self.folder, ignore_errors=True)
             raise
 
     def __enter__(self) -> Self:
@@ -251,6 +303,9 @@ class PythonSession:
             raise SessionUnavailable("the session is closed")
         if self.guardian.poll() is not None:
             self._guard()
+        changed = self._changed()
+        if changed:
+            return self._restart(changed)
         token = secrets.token_hex(8)
         deadline = time.monotonic() + self.seconds
         self._signal(signal.SIGCONT)
@@ -263,8 +318,10 @@ class PythonSession:
         return output or "(no output)", reply["failed"]
 
     def close(self) -> None:
-        self._stop()
-        shutil.rmtree(self.folder, ignore_errors=True)
+        try:
+            self._stop()
+        finally:
+            shutil.rmtree(self.folder, ignore_errors=True)
 
     def _start(self) -> None:
         worker = WORKER.replace("PRELUDE", repr(PRELUDE)).replace("LIMIT", str(MAX_OUTPUT_CHARS))
@@ -351,6 +408,23 @@ class PythonSession:
         except ProcessLookupError:
             pass
 
+    def _changed(self) -> str | None:
+        """Between calls the worker is stopped and unchanged, unless it put itself under a
+        debugger or died; either way it cannot run the next call. The kernel marks a traced
+        process at once, so the flag is read rather than waiting for the stop to be reported."""
+        if _traced(self.process.pid):
+            return "the session put itself under a debugger"
+        try:
+            pid, status = os.waitpid(self.process.pid, os.WNOHANG)
+        except ChildProcessError:
+            return "the session ended"
+        if not pid:
+            return None
+        if os.WIFEXITED(status) or os.WIFSIGNALED(status):
+            self.process.returncode = os.waitstatus_to_exitcode(status)
+            return "the session ended"
+        return "the session put itself under a debugger"
+
     def _restart(self, problem: str) -> tuple[str, bool]:
         self._stop()
         self.restarts += 1
@@ -358,42 +432,29 @@ class PythonSession:
         return f"error: {problem}; the session was restarted and earlier variables are gone", True
 
     def _stop(self) -> None:
-        if self.process is not None:
-            try:
-                os.killpg(self.process.pid, signal.SIGKILL)
-            # macOS answers EPERM when the group has only exited, unreaped processes left
-            except (ProcessLookupError, PermissionError):
-                pass
-            self._reap()
-            self.process.stdin.close()
-            self.process.stdout.close()
-            self.process = None
-        if self.guardian is not None:
-            self.guardian.kill()
-            self.guardian.wait()
-            self.guardian = None
-
-    def _reap(self) -> None:
-        """Collect the killed worker. Code that asked to be traced makes this harness its
-        tracer as well as its parent: the worker reports stops instead of dying until the tracer
-        kills it, and its exit is then reported once to each role, so collect until none is left."""
-        deadline = time.monotonic() + REAP_SECONDS
-        while time.monotonic() < deadline:
-            try:
-                pid, status = os.waitpid(self.process.pid, os.WNOHANG)
-            except ChildProcessError:
-                return
-            if pid and (os.WIFEXITED(status) or os.WIFSIGNALED(status)):
-                self.process.returncode = os.waitstatus_to_exitcode(status)
-                continue
-            # a stop or a resume report: the worker is still there
-            if pid:
-                LIBC.ptrace(PT_KILL, self.process.pid, None, 0)
-            time.sleep(0.02)
-        raise SessionUnavailable(f"the Python worker {self.process.pid} could not be stopped")
+        process, self.process = self.process, None
+        guardian, self.guardian = self.guardian, None
+        try:
+            if process is not None:
+                try:
+                    os.killpg(process.pid, signal.SIGKILL)
+                # macOS answers EPERM when the group has only exited, unreaped processes left
+                except (ProcessLookupError, PermissionError):
+                    pass
+                try:
+                    _reap(process)
+                finally:
+                    process.stdin.close()
+                    process.stdout.close()
+        finally:
+            if guardian is not None:
+                guardian.kill()
+                guardian.wait()
 
     def _clean(self, output: str) -> str:
         # keep this machine's paths and names out of transcripts
         for path, alias in self._aliases:
             output = output.replace(path, alias)
-        return self._hosts.sub("<host>", output) if self._hosts else output
+        for pattern, alias in self._identity:
+            output = pattern.sub(alias, output)
+        return output

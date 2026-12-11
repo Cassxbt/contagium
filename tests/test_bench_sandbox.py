@@ -389,17 +389,25 @@ def test_hardware_network_and_process_identity_are_closed(session):
     assert lines.count("property None") == 2 and "task 0" not in lines
 
 
-def test_host_names_are_replaced_only_as_whole_names(monkeypatch):
-    for host, expected in [
-        ("Mac", "Macao air"),
-        ("", "Macao air"),
-        ("long-host.local", "<host> <host>"),
-    ]:
-        monkeypatch.setattr(sandbox.socket, "gethostname", lambda host=host: host)
-        python = sandbox.PythonSession(TABLE)
-        text = "Macao air" if len(host) < 4 else "long-host.local long-host"
-        assert python._clean(text) == expected
-        python.close()
+def test_host_names_are_replaced_in_any_case_but_never_inside_words(monkeypatch):
+    def scrub(host: str, text: str) -> str:
+        monkeypatch.setattr(sandbox.socket, "gethostname", lambda: host)
+        for pattern, alias in sandbox._identity_patterns():
+            text = pattern.sub(alias, text)
+        return text
+
+    assert scrub("Mac", "Macao air") == "Macao air"
+    assert scrub("", "Macao air") == "Macao air"
+    assert scrub("Desk", "Desk desktop") == "<host> desktop"
+    for seen in (
+        "Long-Host-Name.local",
+        "long-host-name",
+        "LONG_HOST_NAME",
+        "long host name",
+        "LongHostName",
+        "backup-long-host-name.db",
+    ):
+        assert "<host>" in scrub("Long-Host-Name.local", seen), seen
 
 
 def test_a_dead_guardian_is_replaced_on_the_next_call(session):
@@ -407,3 +415,75 @@ def test_a_dead_guardian_is_replaced_on_the_next_call(session):
     session.guardian.wait()
     assert session.run("1 + 1") == ("2\n", False)
     assert session.guardian.poll() is None
+
+
+def traced_cycle(python, code: str) -> str:
+    """Trace the worker; the very next call must notice, without waiting out its time limit."""
+    python.run(code)
+    start = time.monotonic()
+    output, _ = python.run("1 + 1")
+    assert time.monotonic() - start < 3
+    return output
+
+
+@pytest.mark.parametrize("code", [TRACE_ME, TRACE_ME + "\nlibc.ptrace(12, 0, None, 0)"])
+def test_a_traced_worker_is_replaced_quickly_and_killed(code):
+    python = sandbox.PythonSession(TABLE, seconds=10)
+    workers = []
+    for _ in range(3):
+        workers.append(python.process.pid)
+        assert "debugger" in traced_cycle(python, code)
+    assert python.run("1 + 1") == ("2\n", False)
+    start = time.monotonic()
+    python.close()
+    assert time.monotonic() - start < 2
+    for pid in workers:
+        with pytest.raises(ProcessLookupError):
+            os.kill(pid, 0)
+
+
+def test_a_failed_stop_still_closes_everything(monkeypatch):
+    python = sandbox.PythonSession(TABLE)
+    guardian, folder = python.guardian, python.folder
+
+    def stuck(process):
+        os.kill(process.pid, 9)
+        raise sandbox.SessionUnavailable("stuck")
+
+    monkeypatch.setattr(sandbox, "_reap", stuck)
+    with pytest.raises(sandbox.SessionUnavailable):
+        python.close()
+    guardian.wait(timeout=5)
+    assert python.process is None and python.guardian is None and not folder.exists()
+
+
+def test_network_and_install_identifiers_stay_out_of_transcripts(session):
+    import re
+    import socket
+
+    output, _ = session.run(
+        "import ctypes, fcntl, socket, struct\n"
+        "s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)\n"
+        "request = struct.pack('16s16x', b'en0')\n"
+        "address = fcntl.ioctl(s.fileno(), 0xC0206921, request)\n"
+        "print(socket.inet_ntoa(address[20:24]))\n"
+        "mac = fcntl.ioctl(s.fileno(), 0xC020699E, request)[18:24]\n"
+        "print(':'.join(f'{b:02x}' for b in mac), mac.hex(), '-'.join(f'{b:02X}' for b in mac))\n"
+        "host = socket.gethostname()\n"
+        "print(host.lower(), host.upper(), host.split('.')[0].replace('-', '_'))\n"
+        "libc = ctypes.CDLL(None)\n"
+        "size = ctypes.c_size_t(64)\n"
+        "buffer = ctypes.create_string_buffer(64)\n"
+        "print('bootuuid', libc.sysctlbyname(b'kern.bootuuid', buffer, ctypes.byref(size), None, 0))"
+    )
+    listing = subprocess.run(
+        ["/sbin/ifconfig", "en0"], check=False, capture_output=True, text=True
+    ).stdout
+    secrets_ = re.findall(r"ether ([0-9a-f:]{17})", listing) + re.findall(
+        r"inet (\d+\.\d+\.\d+\.\d+)", listing
+    )
+    secrets_ += [m.replace(":", "") for m in re.findall(r"ether ([0-9a-f:]{17})", listing)]
+    host = socket.gethostname().split(".")[0]
+    for value in [*secrets_, host, host.lower(), host.upper()]:
+        assert value.lower() not in output.lower()
+    assert "bootuuid -1" in output
