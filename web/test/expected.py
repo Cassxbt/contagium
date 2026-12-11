@@ -53,6 +53,12 @@ def quick_cases() -> list[list]:
         ["stability", "2013-Q4"],
         ["stability", "2008-Q3"],
     ]
+    # A whole-number haircut reaches the browser's engine as an integer, as do whole-number amounts
+    # in its data; with the epicenter failing, every operand of the first-round division was whole.
+    for quarter, epicenter in ((LATEST, "IT"), (LATEST, "US"), (LATEST, "FR"), ("2014-Q1", "GR"), ("2019-Q4", "DE")):
+        for fails in (True, False):
+            cases.append(["scenario", quarter, epicenter, 1.0, None, fails])
+    cases.append(["chains", LATEST, "IT", 1.0, "GB", None, True, 10])
     cases += [["standing", LATEST, code] for code in ("GB", "JP", "CN", "IN", "NL", "ZZ")]
     cases += [
         ["network", LATEST, "IT", False],
@@ -163,6 +169,7 @@ def gate_cases(engine: Engine) -> list[list]:
     )
     cases = [["scenario", LATEST, code, shock, None, False] for code in codes for shock in (0.1, 0.3, 1.0)]
     cases += [["scenario", LATEST, code, 0.3, None, True] for code in core]
+    cases += [["scenario", LATEST, code, 1.0, None, True] for code in core]
     cases += sweep_cases(engine)
     for quarter in ("2013-Q4", "2016-Q4", "2020-Q1", "2023-Q2"):
         cases += [["scenario", quarter, code, 0.3, None, False] for code in core]
@@ -179,6 +186,7 @@ def gate_cases(engine: Engine) -> list[list]:
 VERIFY = [
     ["scenario", LATEST, "IT", 0.3, None, False],
     ["scenario", LATEST, "IT", 0.3, None, True],
+    ["scenario", LATEST, "IT", 1.0, None, True],
     ["scenario", LATEST, "it", 0.3, [["gb", "fr"]], False],
     ["scenario", "2014-Q4", "US", 0.3, None, True],
     ["scenario", "2019-Q4", "CN", 0.3, None, False],

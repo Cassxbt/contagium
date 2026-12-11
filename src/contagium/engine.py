@@ -26,6 +26,8 @@ TOLERANCE = 1e-12
 MAX_ROUNDS = 10_000
 MAX_LIMIT = 50
 
+# The haircut is cast to a float: the browser's engine receives 1.0 as the integer 1, and its data
+# keeps whole amounts as integers, so the division would otherwise truncate to 0.
 # An unpublished all-sector total is replaced by the interbank figure, from the exposure edge for
 # a core debtor and from the claim edge otherwise. That is a policy, not a bound: other sectors can
 # be negative, so a bank figure can exceed the total it belongs to (GB on LV in 2026-Q2: 7 against
@@ -43,7 +45,7 @@ WITH i, s, c, banks,
      coalesce(c.usd_m, banks) - CASE WHEN $fails THEN banks ELSE 0.0 END AS exposed
 WITH i, s, c, banks, exposed, CASE WHEN i.code = $x THEN 1.0
                                    WHEN exposed <= 0.0 THEN 0.0
-                                   ELSE $shock * exposed / s.equity_usd_m END AS loss
+                                   ELSE toFloat($shock) * exposed / s.equity_usd_m END AS loss
 RETURN i.code AS code, s.equity_usd_m AS equity, CASE WHEN loss > 1.0 THEN 1.0 ELSE loss END AS h0,
        c IS NOT NULL AND c.usd_m IS NULL AS total_unpublished, banks AS banks_usd_m,
        c.immediate_usd_m AS immediate_usd_m,
