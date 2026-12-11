@@ -29,7 +29,6 @@ let server;
 let browser;
 let page;
 const timing = {};
-const requests = [];
 
 before(async () => {
   if (skip) return;
@@ -43,9 +42,7 @@ before(async () => {
   });
   server = await serve(new URL(".", web).pathname);
   browser = await chromium.launch({ executablePath: CHROME, headless: true });
-  const context = await browser.newContext();
-  context.on("request", (request) => requests.push(request.url()));
-  page = await context.newPage();
+  page = await (await browser.newContext()).newPage();
   await page.goto(`http://127.0.0.1:${server.address().port}/test/browser/index.html`);
   await page.waitForFunction(() => window.ready);
   timing.readyMs = await page.evaluate(async () => {
@@ -120,13 +117,27 @@ test("the responsiveness check can see a blocked page", { skip }, async () => {
   assert.ok(stall >= 100, `longest stall ${stall} ms`);
 });
 
+// In its own context, so the only engine it sees is the one it opens: other tests start engines too.
 test("each quarter's claims are fetched once, by the worker", { skip }, async () => {
-  for (const quarter of ["2018-Q2", "2018-Q2", "2021-Q3"]) {
-    assert.ok((await ask("scenario", quarter, "US", 0.3, null, false)).result);
+  const context = await browser.newContext();
+  const fetched = [];
+  context.on("request", (request) => fetched.push(request.url()));
+  try {
+    const own = await context.newPage();
+    await own.goto(`http://127.0.0.1:${server.address().port}/test/browser/index.html`);
+    await own.waitForFunction(() => window.ready);
+    const answers = await own.evaluate(async () => {
+      await window.engine.open({ wasm: "/node_modules/@relate/relate-wasm/relate_bg.wasm", data: `${location.origin}/public/data/` });
+      const found = [];
+      for (const quarter of ["2018-Q2", "2018-Q2", "2021-Q3"]) found.push(await window.ask("scenario", quarter, "US", 0.3, null, false));
+      return found;
+    });
+    assert.ok(answers.every((answer) => answer.result));
+    const claims = fetched.filter((url) => url.includes("/claims/")).map((url) => url.split("/claims/")[1]);
+    assert.deepEqual(claims.sort(), ["2018-Q2.json", "2021-Q3.json", "2026-Q2.json"]);
+  } finally {
+    await context.close();
   }
-  const claims = requests.filter((url) => url.includes("/claims/"));
-  assert.equal(claims.length, new Set(claims).size, claims.join("\n"));
-  assert.ok(claims.some((url) => url.endsWith("/claims/2021-Q3.json")));
 });
 
 test("a runaway statement times out without blocking the page", { skip }, async () => {
