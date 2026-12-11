@@ -134,7 +134,7 @@ def test_cli_results_carry_the_same_contract_as_mcp(capsys):
     assert chains["coverage"]["totals_unpublished"] and chains["chains"]
     assert cli.main(["chains", "NO", "--target", "FI"]) == 0
     text = capsys.readouterr().out
-    assert "not additive" in text and "counted its interbank claims in its place" in text
+    assert "not additive" in text and "its interbank claims counted in its place" in text
 
 
 def test_every_mcp_result_cites_its_source():
@@ -157,3 +157,49 @@ def test_no_reading_claims_a_guaranteed_floor_or_understatement():
     text = " ".join([*engine.SCENARIO_READING, mcp_server.SCHEMA, mcp_server.run_scenario.__doc__])
     assert "is a floor" not in text and "understate exposure by an unknown amount" not in text
     assert "not a guaranteed lower bound" in text
+
+
+def test_every_publication_state_reads_differently(capsys):
+    def holder(published, claims=None, immediate=None):
+        return {
+            "code": "CC",
+            "refusal": "UNREPORTED_CAPITAL",
+            "published": published,
+            "claims_usd_m": claims,
+            "immediate_basis_usd_m": immediate,
+            "direct_share_not_propagated": None,
+        }
+
+    states = [
+        holder("total", 50_000),
+        holder("interbank only", 50_000),
+        holder("immediate basis only", immediate=50_000),
+        holder("other items only"),
+    ]
+    cli._print_coverage(
+        {
+            "totals_unpublished": [{"code": "BB", "used": "nothing"}],
+            "missing_interbank_links": [],
+            "no_claims_published": [],
+            "excluded_holders": states,
+        }
+    )
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[0].endswith("total claims unpublished, counted as zero")
+    assert len(set(lines[1:])) == 4 and "holds only interbank claims ($50.0B)" in lines[2]
+
+
+def test_scenario_json_says_which_scenario_it_is(capsys):
+    assert cli.main(["run", "it", "--shock", "0.2", "--sever", "FR:GB", "--json"]) == 0
+    run = json.loads(capsys.readouterr().out)
+    latest = cli.Engine(STORE).latest_quarter()
+    assert (run["quarter"], run["epicenter"], run["shock"]) == (latest, "IT", 0.2)
+    assert run["sever"] == [["FR", "GB"]] and run["epicenter_fails"] is False
+
+
+def test_provenance_follows_a_rebuilt_store(monkeypatch):
+    from contagium import mcp_server
+
+    before = mcp_server.provenance()["extract_sha256"]
+    monkeypatch.setattr(mcp_server.Engine, "dataset", lambda self: {"extract_sha256": "rebuilt"})
+    assert before != "rebuilt" and mcp_server.provenance()["extract_sha256"] == "rebuilt"

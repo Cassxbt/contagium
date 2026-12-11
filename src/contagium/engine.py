@@ -37,7 +37,8 @@ CHAIN_READING = (
 )
 STABILITY_READING = (
     "Radius of the full core network; a scenario runs on its own reduced network. Below 1 does "
-    "not mean no system can fail under a large haircut."
+    "not mean no system can fail under a large haircut. 0 means no loop of exposure among core "
+    "systems, including a quarter with no core-to-core links at all."
 )
 
 TOLERANCE = 1e-12

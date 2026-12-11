@@ -98,7 +98,6 @@ def engine() -> Engine:
     return Engine(STORE)
 
 
-@cache
 def provenance() -> dict:
     return engine().provenance()
 

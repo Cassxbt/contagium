@@ -67,6 +67,11 @@ def run(args: argparse.Namespace) -> dict:
     engine = Engine(STORE)
     low, high = engine.band(args.quarter, args.epicenter, args.shock, args.sever, args.fails)
     result = {
+        "quarter": args.quarter,
+        "epicenter": low.epicenter,
+        "shock": args.shock,
+        "sever": [list(pair) for pair in low.severed],
+        "epicenter_fails": args.fails,
         "first_round_usd_m": low.direct_usd_m,
         "single_pass_usd_m": low.total_usd_m,
         "reverberating_usd_m": high.total_usd_m,
@@ -98,8 +103,12 @@ def run(args: argparse.Namespace) -> dict:
 
 def _print_coverage(coverage: dict) -> None:
     for fallback in coverage["totals_unpublished"]:
-        basis = "its interbank claims" if fallback["used"] == "interbank claims" else "nothing"
-        print(f"  {fallback['code']}: total claims unpublished, counted {basis} in its place")
+        counted = (
+            "its interbank claims counted in its place"
+            if fallback["used"] == "interbank claims"
+            else "counted as zero"
+        )
+        print(f"  {fallback['code']}: total claims unpublished, {counted}")
     if coverage["missing_interbank_links"]:
         count = len(coverage["missing_interbank_links"])
         print(f"  {count} interbank links in this network are unpublished")
@@ -108,8 +117,10 @@ def _print_coverage(coverage: dict) -> None:
         print(f"  no claims published by {unpublished}: counted as zero")
     for held in coverage["excluded_holders"]:
         code, refusal = held["code"], held["refusal"]
-        if held["published"] in ("total", "interbank only"):
+        if held["published"] == "total":
             holding = f"holds {_billions(held['claims_usd_m'])}"
+        elif held["published"] == "interbank only":
+            holding = f"holds only interbank claims ({_billions(held['claims_usd_m'])})"
         elif held["published"] == "immediate basis only":
             immediate = _billions(held["immediate_basis_usd_m"])
             holding = f"holds only immediate-basis claims ({immediate})"
