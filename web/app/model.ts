@@ -106,17 +106,35 @@ export function pickTarget(scenario: Pick<Scenario, "systems">): string | null {
 }
 
 export const percent = (share: number): string => `${(share * 100).toFixed(1)}%`;
-/** A share too small for one decimal still reads as not zero: 0.0475% is "0.05%", never "0.0%". */
+
+/** A share too small for one decimal keeps two significant figures: 0.0475% is "0.047%", never "0.0%". */
 export const share = (value: number): string =>
-  value > 0 && value < 0.0005 ? `${(value * 100).toFixed(2)}%` : percent(value);
-export const bn = (usdM: number): string => `$${(usdM / 1000).toFixed(1)} bn`;
+  value > 0 && value < 0.0005 ? `${Number((value * 100).toPrecision(2))}%` : percent(value);
+
+/** A haircut as given, to four significant figures: 30%, 30.04%, 0.01%. */
+export const haircut = (shock: number): string => `${Number((shock * 100).toPrecision(4))}%`;
+
+const usd = new Intl.NumberFormat("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+export const bn = (usdM: number): string => `$${usd.format(usdM / 1000)} bn`;
 export const signedBn = (usdM: number): string => `${usdM < 0 ? "−" : "+"}${bn(Math.abs(usdM))}`;
 export const points = (share: number): string => `${share >= 0 ? "+" : "−"}${Math.abs(share * 100).toFixed(1)} pp`;
+
+/** What each refusal code means, in plain words; the code itself is shown beside it, small. */
+const REASONS: Record<string, string> = {
+  UNREPORTED_CAPITAL: "no capital published",
+  MISSING_INTERBANK_BREAKDOWN: "no interbank breakdown published",
+  ANOMALOUS_CAPITAL_SERIES: "capital series breaks",
+  NON_REPORTER: "does not report to the BIS",
+  UNSTABLE_CHANNEL: "network would not settle",
+};
+export const reason = (code: string): string => REASONS[code] ?? code;
 
 const TAKES_THE = /^(United |Netherlands|Philippines|Bahamas|Gambia|Isle of |Holy See|Maldives|Comoros)|(Islands|Republic|Emirates)$/;
 
 /** A country name as it reads mid-sentence: "the United Kingdom", "France". */
 export const the = (name: string): string => (TAKES_THE.test(name) ? `the ${name}` : name);
+
+export const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
 function list(items: string[]): string {
   return items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
@@ -133,24 +151,36 @@ export interface OpeningInput {
 /** The opening screen's two sentences, from one completed answer. */
 export function opening({ scenario, names, target, route, ifCut }: OpeningInput): { lead: string; route: string | null } {
   const origin = the(names[scenario.epicenter] ?? scenario.epicenter);
-  const haircut = `${Math.round(scenario.shock * 1000) / 10}%`;
-  const premise = scenario.epicenter_fails
-    ? `Hypothetical: banks in ${origin} fail, and a ${haircut} haircut applies to other claims on ${origin}.`
-    : `Hypothetical: a ${haircut} haircut on claims on ${origin}.`;
+  const cut = haircut(scenario.shock);
+  const fails = scenario.epicenter_fails;
+  const premise = fails
+    ? `Hypothetical: banks headquartered in ${origin} fail, and ${cut} of all other claims on ${origin} are written off.`
+    : `Hypothetical: if ${cut} of all claims on ${origin} were written off`;
   const hit = scenario.systems.find((system) => system.code === target);
-  if (!target || !hit) return { lead: `${premise} No secondhand loss in this scenario.`, route: null };
+  const close = fails ? "" : ".";
+  if (target && !hit) {
+    const outside = names[target] ?? target;
+    return { lead: `${premise}${close} ${capital(the(outside))} is outside the model in this scenario, so it says nothing about ${the(outside)}'s loss.`, route: null };
+  }
+  if (!target || !hit) return { lead: `${premise}${close} No secondhand loss in this scenario.`, route: null };
   const place = the(names[target] ?? target);
+  const how = fails ? "from the write-off" : "directly";
+  const after = fails ? ", including their claims on the failed banks" : "";
+  const who = fails ? ` Banks headquartered in ${place}` : `, banks headquartered in ${place}`;
   const lead =
-    `${premise} Banks in ${place} lose ${percent(hit.first_round)} of their equity directly, and ` +
-    `${percent(hit.reverberating)} once the loss propagates through the network.`;
+    hit.first_round >= 1
+      ? `${premise}${who} would lose all of their capital ${how} (the model's cap).`
+      : hit.reverberating >= 1
+        ? `${premise}${who} would lose ${share(hit.first_round)} of their capital ${how}, and all of it once the losses pass between banking systems (the model's cap)${after}.`
+        : `${premise}${who} would lose ${share(hit.first_round)} of their capital ${how}, and ${share(hit.reverberating)} once the losses pass between banking systems${after}.`;
   if (!route || route.length < 2) return { lead, route: "No returned route." };
   const through = route.slice(1, -1).map((code) => the(names[code] ?? code));
   if (!through.length) return { lead, route: `Their strongest route is their own claims on ${origin}.` };
   let sentence = `Their strongest route runs through ${list(through)}.`;
-  const after = ifCut?.systems.find((system) => system.code === target);
-  if (after) {
-    const change = after.reverberating < hit.reverberating ? "falls to" : after.reverberating > hit.reverberating ? "rises to" : "stays at";
-    sentence += ` Remove ${place}'s exposure to ${through[0]}, and ${percent(hit.reverberating)} ${change} ${percent(after.reverberating)}.`;
+  const cutTo = ifCut?.systems.find((system) => system.code === target);
+  if (cutTo) {
+    const change = cutTo.reverberating < hit.reverberating ? "falls to" : cutTo.reverberating > hit.reverberating ? "rises to" : "stays at";
+    sentence += ` Remove ${place}'s interbank claims on ${through[0]}, and ${share(hit.reverberating)} ${change} ${share(cutTo.reverberating)}.`;
   }
   return { lead, route: sentence };
 }
