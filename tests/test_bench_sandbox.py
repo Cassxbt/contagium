@@ -309,3 +309,101 @@ def test_a_closed_session_refuses_calls_and_closes_twice():
     python.close()
     with pytest.raises(sandbox.SessionUnavailable, match="closed"):
         python.run("1")
+
+
+TRACE_ME = (
+    "import ctypes\n"
+    "libc = ctypes.CDLL(None)\n"
+    "libc.ptrace.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_void_p, ctypes.c_int]\n"
+    "libc.ptrace(0, 0, None, 0)"
+)
+
+
+def test_a_worker_that_asks_to_be_traced_is_still_killed_and_collected():
+    python = sandbox.PythonSession(TABLE, seconds=2)
+    workers = []
+    for _ in range(3):
+        workers.append(python.process.pid)
+        python.run("hold = bytearray(100 * 2**20)\n" + TRACE_ME)
+        output, failed = python.run("1 + 1")
+        assert failed and "restarted" in output
+    start = time.monotonic()
+    python.close()
+    assert time.monotonic() - start < 2
+    for pid in workers:
+        with pytest.raises(ProcessLookupError):
+            os.kill(pid, 0)
+
+
+@pytest.mark.parametrize("noise", [b"1" * 5_000, b"[" * 50_000, b'{"a": ' + b"[" * 50_000])
+def test_pathological_json_on_the_reply_channel_is_noise(session, noise):
+    line = noise + b"\n"
+    assert session.run(f"import os\nos.write(3, {line!r})\n'real'") == ("'real'\n", False)
+
+
+@pytest.mark.parametrize(
+    "code",
+    [
+        "print('\\ud800')",
+        "import sys\nsys.stdout.write('ab\\udcffcd')",
+        "pd.DataFrame({'a': ['\\ud800x']})",
+    ],
+)
+def test_unpaired_surrogates_in_output_keep_the_session(session, code):
+    session.run("kept = 1")
+    output, failed = session.run(code)
+    assert not failed and "?" in output and session.run("kept") == ("1\n", False)
+
+
+def test_hardware_network_and_process_identity_are_closed(session):
+    output, failed = session.run(
+        "import ctypes, os, socket\n"
+        "libc = ctypes.CDLL(None)\n"
+        "ifaddrs = ctypes.c_void_p()\n"
+        "print('ifaddrs', libc.getifaddrs(ctypes.byref(ifaddrs)))\n"
+        "for family in (socket.AF_ROUTE, 32):\n"
+        "    try:\n"
+        "        socket.socket(family, socket.SOCK_RAW)\n"
+        "        print('socket open')\n"
+        "    except OSError:\n"
+        "        print('socket denied')\n"
+        "io = ctypes.CDLL('/System/Library/Frameworks/IOKit.framework/IOKit')\n"
+        "io.IOServiceMatching.restype = ctypes.c_void_p\n"
+        "io.IOServiceGetMatchingService.argtypes = [ctypes.c_uint, ctypes.c_void_p]\n"
+        "cf = ctypes.CDLL('/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation')\n"
+        "cf.CFStringCreateWithCString.restype = ctypes.c_void_p\n"
+        "cf.CFStringCreateWithCString.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_uint32]\n"
+        "io.IORegistryEntryCreateCFProperty.restype = ctypes.c_void_p\n"
+        "io.IORegistryEntryCreateCFProperty.argtypes = [ctypes.c_uint, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_uint]\n"
+        "device = io.IOServiceGetMatchingService(0, io.IOServiceMatching(b'IOPlatformExpertDevice'))\n"
+        "for key in (b'IOPlatformSerialNumber', b'IOPlatformUUID'):\n"
+        "    name = cf.CFStringCreateWithCString(None, key, 0x08000100)\n"
+        "    print('property', io.IORegistryEntryCreateCFProperty(device, name, None, 0))\n"
+        "task = ctypes.c_uint()\n"
+        "mach = ctypes.CDLL(None)\n"
+        "print('task', mach.task_name_for_pid(mach.mach_task_self(), os.getppid(), ctypes.byref(task)))"
+    )
+    lines = output.split("\n")
+    assert not failed
+    assert "ifaddrs -1" in lines and lines.count("socket denied") == 2
+    assert lines.count("property None") == 2 and "task 0" not in lines
+
+
+def test_host_names_are_replaced_only_as_whole_names(monkeypatch):
+    for host, expected in [
+        ("Mac", "Macao air"),
+        ("", "Macao air"),
+        ("long-host.local", "<host> <host>"),
+    ]:
+        monkeypatch.setattr(sandbox.socket, "gethostname", lambda host=host: host)
+        python = sandbox.PythonSession(TABLE)
+        text = "Macao air" if len(host) < 4 else "long-host.local long-host"
+        assert python._clean(text) == expected
+        python.close()
+
+
+def test_a_dead_guardian_is_replaced_on_the_next_call(session):
+    session.guardian.kill()
+    session.guardian.wait()
+    assert session.run("1 + 1") == ("2\n", False)
+    assert session.guardian.poll() is None

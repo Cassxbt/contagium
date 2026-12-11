@@ -21,6 +21,7 @@ from __future__ import annotations
 import ctypes
 import json
 import os
+import re
 import secrets
 import select
 import shutil
@@ -63,7 +64,7 @@ db = sqlite3.connect("file:bis.sqlite?mode=ro", uri=True)
 
 WORKER = r"""
 import ast, contextlib, io, json, os, sys, traceback
-protocol = os.fdopen(os.dup(1), "w", encoding="utf-8")
+protocol = os.fdopen(os.dup(1), "w", encoding="utf-8", errors="replace")
 quiet = os.open(os.devnull, os.O_WRONLY)
 os.dup2(quiet, 1)
 os.dup2(quiet, 2)
@@ -108,6 +109,9 @@ shutil.rmtree(folder, ignore_errors=True)
 """
 
 LIBPROC = ctypes.CDLL("/usr/lib/libproc.dylib")
+LIBC = ctypes.CDLL(None)
+PT_KILL = 8
+REAP_SECONDS = 5
 FOOTPRINT_OFFSET = 72  # ri_phys_footprint in struct rusage_info_v0
 
 
@@ -160,7 +164,12 @@ def profile(folder: Path, table: Path, python: Path) -> str:
         # so transcripts have it replaced instead
         "(deny process-info*)(allow process-info* (target self))"
         '(deny sysctl-read (sysctl-name-prefix "kern.proc"))'
-        "(deny mach-lookup)"
+        "(deny mach-lookup)(deny mach-task-name)"
+        # hardware serial and UUID, network interfaces and addresses, and preferences
+        "(deny iokit-open)(deny iokit-get-properties)(deny system-socket)"
+        "(deny user-preference-read)"
+        '(deny sysctl-read (sysctl-name-prefix "net.route") (sysctl-name "kern.uuid")'
+        ' (sysctl-name "kern.bootsessionuuid") (sysctl-name "kern.hostid") (sysctl-name "hw.model"))'
         "(deny ipc-posix-shm*)(deny ipc-posix-sem)"
         "(deny ipc-sysv-shm)(deny ipc-sysv-sem)(deny ipc-sysv-msg)"
     )
@@ -170,7 +179,8 @@ def _reply(line: bytes, token: str) -> dict | None:
     """The worker's reply to this call, or None for anything else on the channel."""
     try:
         reply = json.loads(line)
-    except (json.JSONDecodeError, UnicodeDecodeError):
+    # malformed text, numbers past the conversion limit and deep nesting are all just noise
+    except (ValueError, RecursionError):
         return None
     valid = (
         isinstance(reply, dict)
@@ -199,7 +209,6 @@ class PythonSession:
         self.process = self.guardian = None
         created = tempfile.mkdtemp(prefix="contagium-session-")
         self.folder = Path(created).resolve()
-        host = socket.gethostname()
         aliases = {
             created: ".",
             str(self.folder): ".",
@@ -208,10 +217,20 @@ class PythonSession:
             str(TOOL_PYTHON.parents[1]): "<python>",
             str(TOOL_PYTHON.resolve().parents[1]): "<python>",
             str(Path.home()): "~",
-            host: "<host>",
-            host.split(".")[0]: "<host>",
         }
         self._aliases = sorted(aliases.items(), key=lambda pair: -len(pair[0]))
+        host = socket.gethostname()
+        names = {name for name in (host, host.split(".")[0]) if len(name) >= 4}
+        self._hosts = (
+            re.compile(
+                "|".join(
+                    rf"(?<![\w-]){re.escape(n)}(?![\w-])"
+                    for n in sorted(names, key=len, reverse=True)
+                )
+            )
+            if names
+            else None
+        )
         try:
             (self.folder / "bis.sqlite").symlink_to(self.table)
             self._start()
@@ -230,6 +249,8 @@ class PythonSession:
         """Run code in the session; returns (output, failed)."""
         if self.process is None:
             raise SessionUnavailable("the session is closed")
+        if self.guardian.poll() is not None:
+            self._guard()
         token = secrets.token_hex(8)
         deadline = time.monotonic() + self.seconds
         self._signal(signal.SIGCONT)
@@ -257,6 +278,17 @@ class PythonSession:
             env={"PATH": "/usr/bin:/bin", "HOME": str(self.folder)},
             start_new_session=True,
         )
+        self._guard()
+        os.set_blocking(self.process.stdin.fileno(), False)
+        os.set_blocking(self.process.stdout.fileno(), False)
+        self._buffer = b""
+        _, problem = self._read("ready", time.monotonic() + self.seconds)
+        if problem:
+            self._stop()
+            raise SessionUnavailable(f"the Python session did not start: {problem}")
+        self._signal(signal.SIGSTOP)
+
+    def _guard(self) -> None:
         self.guardian = subprocess.Popen(
             [
                 sys.executable,
@@ -272,14 +304,6 @@ class PythonSession:
             stderr=subprocess.DEVNULL,
             start_new_session=True,
         )
-        os.set_blocking(self.process.stdin.fileno(), False)
-        os.set_blocking(self.process.stdout.fileno(), False)
-        self._buffer = b""
-        _, problem = self._read("ready", time.monotonic() + self.seconds)
-        if problem:
-            self._stop()
-            raise SessionUnavailable(f"the Python session did not start: {problem}")
-        self._signal(signal.SIGSTOP)
 
     def _write(self, data: bytes, deadline: float) -> str | None:
         stdin = self.process.stdin.fileno()
@@ -340,7 +364,7 @@ class PythonSession:
             # macOS answers EPERM when the group has only exited, unreaped processes left
             except (ProcessLookupError, PermissionError):
                 pass
-            self.process.wait()
+            self._reap()
             self.process.stdin.close()
             self.process.stdout.close()
             self.process = None
@@ -349,8 +373,27 @@ class PythonSession:
             self.guardian.wait()
             self.guardian = None
 
+    def _reap(self) -> None:
+        """Collect the killed worker. Code that asked to be traced makes this harness its
+        tracer as well as its parent: the worker reports stops instead of dying until the tracer
+        kills it, and its exit is then reported once to each role, so collect until none is left."""
+        deadline = time.monotonic() + REAP_SECONDS
+        while time.monotonic() < deadline:
+            try:
+                pid, status = os.waitpid(self.process.pid, os.WNOHANG)
+            except ChildProcessError:
+                return
+            if pid and (os.WIFEXITED(status) or os.WIFSIGNALED(status)):
+                self.process.returncode = os.waitstatus_to_exitcode(status)
+                continue
+            # a stop or a resume report: the worker is still there
+            if pid:
+                LIBC.ptrace(PT_KILL, self.process.pid, None, 0)
+            time.sleep(0.02)
+        raise SessionUnavailable(f"the Python worker {self.process.pid} could not be stopped")
+
     def _clean(self, output: str) -> str:
         # keep this machine's paths and names out of transcripts
         for path, alias in self._aliases:
             output = output.replace(path, alias)
-        return output
+        return self._hosts.sub("<host>", output) if self._hosts else output
