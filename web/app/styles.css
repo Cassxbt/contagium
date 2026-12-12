@@ -256,7 +256,8 @@ summary {
   font-weight: 500;
 }
 
-details h3 {
+details h3,
+details .computed-title {
   margin: 14px 0 6px;
   font: 600 11px/1 var(--text);
   letter-spacing: 0.14em;
@@ -580,7 +581,8 @@ dd {
 }
 
 .story-stage {
-  --figure: min(58vw, 900px, calc((100vh - 150px) * 1.447));
+  /* the copy column keeps at least 440 px, so a chapter never runs taller than the stage */
+  --figure: min(58vw, 900px, calc((100vh - 150px) * 1.447), calc(100vw - 640px));
   position: sticky;
   top: 0;
   height: 100vh;
@@ -728,6 +730,12 @@ dd {
   margin: 0;
 }
 
+/* On the night stage the ladder is paper-coloured; the active row takes the accent below. */
+.stage-night .ladder dt,
+.stage-night .ladder dd {
+  color: var(--paper);
+}
+
 .view-direct .ladder [data-view="direct"],
 .view-single .ladder [data-view="single"],
 .view-propagated .ladder [data-view="propagated"] {
@@ -864,7 +872,7 @@ dd {
   padding: 0;
   font: 500 11px var(--mono);
   color: inherit;
-  opacity: 0.45;
+  opacity: 0.72;
   cursor: pointer;
   transition: opacity 300ms var(--ease);
 }
@@ -1766,12 +1774,22 @@ a {
   margin-top: 8px;
 }
 
-.query summary {
+.query {
+  padding: 6px 0;
+  border-top: 1px solid var(--rule);
+}
+
+.query-head {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 4px 0;
   font: 500 12.5px var(--mono);
+}
+
+.query summary {
+  padding: 4px 0;
+  font-size: 12.5px;
+  color: var(--ink-2);
   cursor: pointer;
 }
 
@@ -1786,7 +1804,7 @@ a {
 
 /* Chapter 4 keeps room under the network for the excluded dock on short laptop screens. */
 .story.stage-paper .story-stage {
-  --figure: min(54vw, 860px, calc((100vh - 320px) * 1.447));
+  --figure: min(54vw, 860px, calc((100vh - 320px) * 1.447), calc(100vw - 640px));
 }
 
 /* The stacked story carries its own stage colours: the night chapter is night here too. */
@@ -1840,4 +1858,27 @@ a {
 
 .model-context {
   min-width: 0;
+}
+
+/* A wide, invisible stroke over a route link, so it is easy to click. */
+.leg .leg-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 16px;
+  stroke-dasharray: none;
+  cursor: pointer;
+  pointer-events: stroke;
+}
+
+.leg:has(.leg-hit:hover) path:first-child {
+  stroke-width: 3px;
+}
+
+.query .answer {
+  margin: 2px 0 0;
+  font: 500 11.5px/1.45 var(--mono);
+}
+
+.queries .aside {
+  margin-bottom: 4px;
 }

@@ -281,3 +281,44 @@ test("no page scrolls sideways on a phone", { skip }, async () => {
     await page.close();
   }
 });
+
+test("the route queries in chapter 02 show their rows where the reader can see them", { skip }, async () => {
+  const { page, errors } = await open();
+  await page.waitForSelector(".story-track", { timeout: 30_000 });
+  await page.evaluate(() => document.querySelectorAll(".story-track")[3].scrollIntoView({ block: "center" }));
+  const run = page.locator(".query").filter({ hasText: "Route traversal" }).getByRole("button", { name: "Run" });
+  await run.click();
+  const answer = page.locator(".query").filter({ hasText: "Route traversal" }).locator(".answer");
+  await answer.waitFor({ state: "visible", timeout: 10_000 });
+  assert.match(await answer.innerText(), /^4 rows · \d+ ms · FR /);
+  assert.equal(await page.locator(".query summary button").count(), 0, "no button inside a summary");
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test("on /app the drawn route can be clicked away, and after a cut the figure draws the route that remains", { skip }, async () => {
+  const { page, errors } = await open({ path: "/app?x=IT&h=0.3" });
+  await page.waitForSelector(".leg-hit", { timeout: 30_000 });
+  await page.locator(".leg-hit").first().click({ force: true });
+  await page.waitForFunction(() => /cut=GB(>|%3E)FR/.test(location.search), null, { timeout: 10_000 });
+  await page.waitForFunction(() => /REMOVED GB→FR/i.test(document.querySelector(".result .stamp")?.textContent ?? ""), null, { timeout: 30_000 });
+  const sentence = await page.locator(".result .sentence-route").innerText();
+  assert.match(sentence, /their own claims on Italy/);
+  assert.equal(await page.locator(".result .leg-cut").count(), 1, "the removed link is drawn, dashed");
+  assert.equal(await page.locator(".result .leg").count(), 2, "the remaining route (Italy to the UK) and the removed link");
+  const labels = (await page.locator(".result .leg-label tspan:first-child").allTextContents()).sort();
+  assert.deepEqual(labels, ["GB on FR · removed", "GB on IT"], "the figure draws the route the sentence names");
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test("a re-run note belongs to the scenario it was run on", { skip }, async () => {
+  const { page } = await open({ path: "/app?x=IT&h=0.3" });
+  await page.waitForSelector(".details", { timeout: 30_000 });
+  await page.getByRole("button", { name: /Re-run this scenario/ }).click();
+  await page.locator(".details .hint", { hasText: "same as shown" }).waitFor({ timeout: 30_000 });
+  await page.getByRole("button", { name: "United States 30%" }).click();
+  await page.waitForFunction(() => /· US ·/.test(document.querySelector(".result .stamp")?.textContent ?? ""), null, { timeout: 30_000 });
+  assert.equal(await page.locator(".details .hint", { hasText: "same as shown" }).count(), 0);
+  await page.close();
+});
