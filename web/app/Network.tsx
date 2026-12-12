@@ -5,7 +5,7 @@
 import { useId } from "react";
 
 import type { Snapshot } from "./snapshot";
-import { type Pair, type Scenario, bn, percent } from "./model";
+import { type Chain, type Pair, type Scenario, bn, share } from "./model";
 
 export type View = "direct" | "single" | "propagated";
 export type Scope = "focused" | "full" | "nodes" | "gaps";
@@ -54,13 +54,15 @@ interface Props {
   scenario?: Scenario;
   /** Clicking a drawn link asks for it to be removed or restored. */
   onLink?: (link: Pair) => void;
+  /** The route to draw; by default the strongest route before any link was removed. */
+  route?: Chain | null;
 }
 
 const shareOf = (view: View, result: { first_round: number; single_pass: number; reverberating: number } | undefined) =>
   !result ? 0 : view === "direct" ? result.first_round : view === "single" ? result.single_pass : result.reverberating;
 
-export function NetworkFigure({ snapshot, view, scope, scenario = snapshot.scenario, onLink }: Props) {
-  const { network, route, names } = snapshot;
+export function NetworkFigure({ snapshot, view, scope, scenario = snapshot.scenario, onLink, route = snapshot.route }: Props) {
+  const { network, names } = snapshot;
   const id = useId();
   const flow = `${id}flow`;
   const caption = `${id}caption`;
@@ -77,14 +79,23 @@ export function NetworkFigure({ snapshot, view, scope, scenario = snapshot.scena
   const severed = new Set(scenario.severed.map(([a, b]) => `${a}>${b}`));
   const largestLink = Math.max(...network.links.map((l) => l.usd_m), 1);
 
-  // The route as loss flows along it: from the shock origin back to the target.
-  const legs = route && (scope === "focused" || scope === "full")
-    ? route.chain
-        .slice(0, -1)
-        .map((creditor, i) => ({ creditor, debtor: route.chain[i + 1], seed: i === route.chain.length - 2 }))
-        .reverse()
-    : [];
-  const shown = new Set(route?.chain ?? []);
+  // The route as loss flows along it: from the shock origin back to the target. A removed link
+  // that is not on it is drawn too, dashed, so the figure always shows what was cut.
+  const onRoute =
+    route && (scope === "focused" || scope === "full")
+      ? route.chain
+          .slice(0, -1)
+          .map((creditor, i) => ({ creditor, debtor: route.chain[i + 1], seed: i === route.chain.length - 2 }))
+          .reverse()
+      : [];
+  const removed =
+    scope === "focused"
+      ? scenario.severed
+          .filter(([a, b]) => !onRoute.some((leg) => !leg.seed && leg.creditor === a && leg.debtor === b))
+          .map(([creditor, debtor]) => ({ creditor, debtor, seed: false }))
+      : [];
+  const legs = [...onRoute, ...removed];
+  const shown = new Set([...(route?.chain ?? []), ...removed.flatMap((leg) => [leg.creditor, leg.debtor])]);
 
   return (
     <figure className="network" aria-label="The banking network this scenario ran on">
@@ -139,6 +150,11 @@ export function NetworkFigure({ snapshot, view, scope, scenario = snapshot.scena
           return (
             <g key={`${creditor}>${debtor}`} className={cut ? "leg leg-cut" : seed ? "leg leg-seed" : "leg"}>
               <path d={d} markerEnd={cut ? undefined : `url(#${flow})`} />
+              {onLink && !seed && (
+                <path d={d} className="leg-hit" onClick={() => onLink([creditor, debtor])}>
+                  <title>{`Click to ${cut ? "restore" : "remove"} ${creditor}'s claims on ${debtor}.`}</title>
+                </path>
+              )}
               <text x={mid[0] + side[0] * 14} y={mid[1] + side[1] * 14 - 3} textAnchor={anchor} className="leg-label">
                 <tspan>{`${creditor} on ${debtor}${cut ? " · removed" : ""}`}</tspan>
                 <tspan x={mid[0] + side[0] * 14} dy={13}>
@@ -172,12 +188,12 @@ export function NetworkFigure({ snapshot, view, scope, scenario = snapshot.scena
               <text x={node.r + 4} y={4} className="node-code">{node.code}</text>
               {focus && result && (
                 <text x={0} y={-node.r - 9} textAnchor="middle" className="node-figure">
-                  {view === "direct" ? percent(direct) : `${percent(direct)} → ${percent(lost)}`}
+                  {view === "direct" ? share(direct) : `${share(direct)} → ${share(lost)}`}
                 </text>
               )}
               <title>
-                {`${node.name}: equity ${bn(node.equity_usd_m)}; loses ${percent(direct)} directly` +
-                  (result ? `, ${percent(result.single_pass)} after one pass, ${percent(result.reverberating)} reverberating` : "")}
+                {`${node.name}: capital ${bn(node.equity_usd_m)}; loses ${share(direct)} directly` +
+                  (result ? `, ${share(result.single_pass)} after one pass, ${share(result.reverberating)} once losses keep circulating` : "")}
               </title>
             </g>
           );
@@ -186,7 +202,7 @@ export function NetworkFigure({ snapshot, view, scope, scenario = snapshot.scena
       <figcaption id={caption} className="network-caption">
         {
           {
-            focused: `Focused view: the strongest route into ${snapshot.target ?? "—"}. The calculation uses all ${network.links.length} links.`,
+            focused: `Focused view: ${route ? `the strongest route into ${snapshot.target ?? "—"}` : "no route to draw"}${removed.length || scenario.severed.length ? ", and the links removed (dashed)" : ""}. The calculation uses all ${network.links.length - scenario.severed.length} links${scenario.severed.length ? " that remain" : ""}.`,
             full: `All ${network.links.length} interbank links among the ${network.systems.length} modelled systems, each curving to its right from creditor to debtor.`,
             nodes: `The ${network.systems.length} modelled systems; the calculation runs over ${network.links.length} interbank links between them.`,
             gaps: `Dashed: the ${network.unpublished_links.length} links between modelled systems that no one published. The model leaves them out, as if zero, which tends to understate losses.`,

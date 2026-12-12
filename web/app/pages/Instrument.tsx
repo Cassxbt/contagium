@@ -4,7 +4,7 @@
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 
 import { useEngine } from "../engine";
-import { type Pair, bn, haircut as asHaircut, opening, plain, share } from "../model";
+import { type Pair, bn, haircut as asHaircut, opening, plain, reason, share } from "../model";
 import { NetworkFigure, type Scope } from "../Network";
 import { BootLog, Computed, Coverage, Legend, TraceLine, stamp } from "../Opening";
 import { Console } from "../parts/Console";
@@ -76,7 +76,8 @@ export function Instrument() {
     if (haircut === state.inputs.shock) return;
     const timer = setTimeout(() => go({ shock: haircut }), 350);
     return () => clearTimeout(timer);
-  });
+    // go reads the state and readiness listed here
+  }, [haircut, state, ready, latest]);
 
   const toggleCut = ([a, b]: Pair) => {
     const has = state.inputs.cuts.some(([x, y]) => x === a && y === b);
@@ -160,7 +161,7 @@ export function Instrument() {
               ))}
             </ul>
           ) : (
-            <p className="hint">None. Choose one below, or click a link in the network.</p>
+            <p className="hint">None. Choose one below, or click a link drawn in the network.</p>
           )}
           {shown && <RemoveLink snapshot={shown} cuts={state.inputs.cuts} onRemove={toggleCut} />}
         </div>
@@ -197,8 +198,9 @@ export function Instrument() {
         </p>
         {failure && (
           <div className="refusal" role="alert">
-            <strong>{failure.failure.refusal ? `Refused · ${failure.failure.refusal}` : failure.failure.type}</strong>
-            {` · ${plain(failure.failure)}`}
+            <strong>{failure.failure.refusal ? `Refused: ${reason(failure.failure.refusal)}` : failure.failure.type}</strong>
+            {` · ${plain(failure.failure)} `}
+            {failure.failure.refusal && <code>{failure.failure.refusal}</code>}
             <p className="hint">
               {`Asked: ${stamp(failure.inputs)}. ` +
                 (shown ? "Below, dimmed, is the previous result under its own inputs." : "Choose another quarter or epicentre, or a preset.")}
@@ -237,7 +239,11 @@ export function Instrument() {
           </div>
         )}
 
-        {shown && <Tabs tab={state.tab} setTab={setTab} snapshot={shown} quarters={boot.quarters} />}
+        {shown && (
+          <div className={failure ? "is-previous" : undefined}>
+            <Tabs tab={state.tab} setTab={setTab} snapshot={shown} quarters={boot.quarters} />
+          </div>
+        )}
         {!shown && failure && ready && (
           <section className="tabs" aria-labelledby="console-alone">
             <h2 id="console-alone" className="section-title">
@@ -248,7 +254,11 @@ export function Instrument() {
           </section>
         )}
 
-        {shown && <Details snapshot={shown} />}
+        {shown && (
+          <div className={failure ? "is-previous" : undefined}>
+            <Details snapshot={shown} />
+          </div>
+        )}
       </section>
     </main>
   );
@@ -286,8 +296,6 @@ function Result({
         words.route && <p className="sentence sentence-route">{words.route}</p>
       )}
       <TraceLine trace={snapshot.trace} ms={snapshot.ms} />
-      <RangeBar snapshot={snapshot} />
-      <Coverage scenario={snapshot.scenario} names={snapshot.names} />
       <div className="result-tools">
         <div className="segmented" role="group" aria-label="Which loss to show">
           {(["direct", "single", "propagated"] as View[]).map((v) => (
@@ -304,8 +312,16 @@ function Result({
           ))}
         </div>
       </div>
-      <NetworkFigure snapshot={snapshot} view={view} scope={scope} onLink={scope === "full" ? onLink : undefined} />
+      <NetworkFigure
+        snapshot={snapshot}
+        view={view}
+        scope={scope}
+        route={snapshot.inputs.cuts.length ? (snapshot.chains[0] ?? null) : snapshot.route}
+        onLink={scope === "gaps" ? undefined : onLink}
+      />
       <Legend />
+      <RangeBar snapshot={snapshot} />
+      <Coverage scenario={snapshot.scenario} names={snapshot.names} />
       <Ledger snapshot={snapshot} onTarget={(code) => navigate(`/app${replaceParam("t", code)}`)} />
     </div>
   );
@@ -396,6 +412,7 @@ function Loops({ quarter, names }: { quarter: string; names: Record<string, stri
 function Details({ snapshot }: { snapshot: Snapshot }) {
   const { boot, call } = useEngine();
   const [rerun, setRerun] = useState<string | null>(null);
+  useEffect(() => setRerun(null), [snapshot]);
   const { quarter, epicenter, shock, severed, epicenter_fails } = snapshot.scenario;
   const again = () => {
     const start = performance.now();
