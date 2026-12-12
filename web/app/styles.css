@@ -1467,9 +1467,13 @@ a {
   text-align: right;
 }
 
+.rubric th,
 .rubric td,
+.attacks th,
 .attacks td,
+.recompute th,
 .recompute td,
+.verify .ledger th,
 .verify .ledger td,
 .ledger-text th,
 .ledger-text td {
