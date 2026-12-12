@@ -193,6 +193,7 @@ db.execute("""MATCH (:Jurisdiction {code: 'GB'})-[e:EXPOSURE {quarter: '2026-Q2'
 
 ```bash
 contagium export-web          # writes web/public/data and web/src/cypher.js from the store
+python web/test/expected.py   # records the Python answers the browser must match (about 2 min)
 cd web && npm ci
 npm run dev                   # http://localhost:5173
 npm test                      # 70 tests, incl. browser = Python parity
