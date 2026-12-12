@@ -12,6 +12,7 @@ const EXAMPLES: { label: string; cypher: string; params: string; scope: string[]
     cypher:
       "MATCH (gb:Jurisdiction {code: 'GB'})-[e:EXPOSURE {quarter: $q}]->(mid:Jurisdiction)\n" +
       "      -[c:CLAIM {quarter: $q}]->(:Jurisdiction {code: 'IT'})\n" +
+      "WHERE c.usd_m IS NOT NULL\n" +
       "RETURN mid.code AS through, e.usd_m AS uk_interbank_usd_m, c.usd_m AS claims_on_italy_usd_m\n" +
       "ORDER BY e.w * c.usd_m DESC LIMIT 5",
     params: '{"q": "2026-Q2"}',

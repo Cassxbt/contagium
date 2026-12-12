@@ -55,7 +55,7 @@ const routeName = (route: Chain, names: Record<string, string>) =>
 
 /** The story stacks as plain sections on a narrow screen, or when the reader asks for less motion. */
 function useStacked() {
-  const query = "(max-width: 1240px), (max-height: 640px), (prefers-reduced-motion: reduce)";
+  const query = "(max-width: 1360px), (max-height: 660px), (prefers-reduced-motion: reduce)";
   const [stacked, setStacked] = useState(() => matchMedia(query).matches);
   useEffect(() => {
     const media = matchMedia(query);
@@ -256,7 +256,7 @@ function useChapters(snapshot: Snapshot): Chapter[] | null {
         body: (
           <>
             <p>{traced}</p>
-            <Routes chains={snapshot.chains.slice(0, 5)} names={names} />
+            <Routes chains={snapshot.chains.slice(0, 3)} names={names} />
             <RouteQueries quarter={baseline.quarter} target={target} epicenter={baseline.epicenter} />
           </>
         ),
@@ -387,6 +387,7 @@ function RouteQueries({ quarter, target, epicenter }: { quarter: string; target:
       cypher:
         `MATCH (:Jurisdiction {code: $target})-[e:EXPOSURE {quarter: $q}]->(mid:Jurisdiction)\n` +
         `      -[c:CLAIM {quarter: $q}]->(:Jurisdiction {code: $x})\n` +
+        "WHERE c.usd_m IS NOT NULL\n" +
         "RETURN mid.code AS through, round(e.w * 1000) / 1000 AS share_lent, c.usd_m AS claims_on_x_usd_m\n" +
         "ORDER BY e.w * c.usd_m DESC LIMIT 4",
     },
@@ -401,28 +402,34 @@ function RouteQueries({ quarter, target, epicenter }: { quarter: string; target:
   return (
     <div className="queries">
       <p className="aside">
-        {`A direct lookup sees only ${target}'s own claims on ${epicenter}. A route traversal follows exposures through the systems in ` +
-          "between. Run both on the source graph, in this tab:"}
+        {`A lookup sees only ${target}'s own claims on ${epicenter}; a traversal follows the systems in between. Run both here:`}
       </p>
       {queries.map((q) => {
         const answer = rows[q.key];
         return (
-          <details key={q.key} className="query">
-            <summary>
+          <div key={q.key} className="query">
+            <div className="query-head">
               <span>{q.label}</span>
-              <button type="button" className="quiet" onClick={(event) => (event.preventDefault(), ask(q.key, q.cypher))}>
+              <button type="button" className="quiet" onClick={() => ask(q.key, q.cypher)}>
                 Run
               </button>
-            </summary>
-            <pre>{q.cypher}</pre>
-            {typeof answer === "string" && <p className="refusal">{answer}</p>}
-            {answer && typeof answer !== "string" && (
-              <p className="answer">
-                {`${answer.rows.length} row${answer.rows.length === 1 ? "" : "s"} · ${Math.round(answer.ms)} ms · ` +
-                  answer.rows.map((row) => Object.values(row).map((v) => (typeof v === "number" ? Number(v.toFixed(3)) : v)).join(" ")).join(" | ")}
-              </p>
-            )}
-          </details>
+            </div>
+            <details>
+              <summary>The Cypher</summary>
+              <pre>{q.cypher}</pre>
+            </details>
+            <div aria-live="polite">
+              {typeof answer === "string" && <p className="refusal">{answer}</p>}
+              {answer && typeof answer !== "string" && (
+                <p className="answer">
+                  {`${answer.rows.length} row${answer.rows.length === 1 ? "" : "s"} · ${Math.round(answer.ms)} ms · ` +
+                    answer.rows
+                      .map((row) => Object.values(row).map((v) => (typeof v === "number" ? Number(v.toFixed(3)).toLocaleString("en-US") : v)).join(" "))
+                      .join(" | ")}
+                </p>
+              )}
+            </div>
+          </div>
         );
       })}
     </div>
