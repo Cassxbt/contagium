@@ -5,7 +5,7 @@ import { Instrument } from "./pages/Instrument";
 import { Judges } from "./pages/Judges";
 import { Landing } from "./pages/Landing";
 import { Verify } from "./pages/Verify";
-import { Link, useLocation } from "./router";
+import { Link, reveal, useLocation } from "./router";
 
 const count = new Intl.NumberFormat("en-US");
 
@@ -34,6 +34,7 @@ function Shell({ children }: { children: ReactNode }) {
   useEffect(() => {
     document.title = TITLES[path] ?? "Contagium";
   }, [path]);
+  useEffect(() => reveal(), []);
 
   return (
     <>

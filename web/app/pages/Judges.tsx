@@ -1,7 +1,7 @@
 // A judge's path: what this is, where each criterion is shown, a four-step tour, and eight ways to
 // try to break it, each sent to the engine in this tab and passed only on the exact refusal.
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { asFailure, useEngine } from "../engine";
 import { bn, plain } from "../model";
@@ -42,10 +42,10 @@ const RUBRIC: { criterion: string; points: number; look: { label: string; to: st
 ];
 
 const TOUR: { step: string; to: string }[] = [
-  { step: "A hypothetical 30% haircut on claims on Italy, computed here.", to: "/app?v=1&x=IT&h=0.3" },
+  { step: "A hypothetical write-off of 30% of all claims on Italy, computed here.", to: "/app?v=1&x=IT&h=0.3" },
   { step: "Routes into the United Kingdom, and how much of its loss arrives secondhand.", to: "/app?v=1&x=IT&h=0.3&t=GB&tab=chains" },
-  { step: "Remove the UK's interbank exposure to France, and see what changes and what does not.", to: "/app?v=1&x=IT&h=0.3&cut=GB>FR&t=GB" },
-  { step: "In the ledger, the Netherlands: a direct share is known, propagation is refused.", to: "/app?v=1&x=IT&h=0.3&tab=chains" },
+  { step: "Remove the UK's interbank claims on France, and see what changes and what does not.", to: "/app?v=1&x=IT&h=0.3&cut=GB>FR&t=GB" },
+  { step: "In the ledger, the Netherlands: a direct share is known, propagation is refused.", to: "/app?v=1&x=IT&h=0.3#ledger" },
 ];
 
 interface Attack {
@@ -76,6 +76,14 @@ export function Judges() {
   const [outcomes, setOutcomes] = useState<Record<string, Outcome>>({});
   const [checks, setChecks] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
+  // leaving the page ends the run, so it never keeps the engine busy behind another page
+  const alive = useRef(true);
+  useEffect(
+    () => () => {
+      alive.current = false;
+    },
+    [],
+  );
 
   const attempt = async (attack: Attack): Promise<Outcome> => {
     try {
@@ -108,6 +116,7 @@ export function Judges() {
     setOutcomes({});
     const before = await healthy();
     for (const attack of list) {
+      if (!alive.current) return;
       const outcome = await attempt(attack);
       setOutcomes((all) => ({ ...all, [attack.name]: outcome }));
     }

@@ -2,7 +2,7 @@
 // Both describe the full core network, not a scenario: no losses are drawn while they play, and a
 // quarter without published capital is shown as missing, not as zero.
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 
 import { useEngine } from "../engine";
 import { arc, place } from "../Network";
@@ -42,15 +42,16 @@ export function StabilityLine({
   const first = quarters.findIndex((q) => q in values);
   const points = quarters.map((q, i) => (q in values ? `${x(i)},${y(values[q])}` : null)).filter(Boolean);
   const at = quarters.indexOf(selected);
+  const hatch = `${useId()}hatch`;
   return (
     <figure className="stability">
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Spectral radius of the full core network, by quarter">
         <defs>
-          <pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+          <pattern id={hatch} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
             <line x1="0" y1="0" x2="0" y2="6" className="hatch-line" />
           </pattern>
         </defs>
-        {first > 0 && <rect x={x(0)} y={4} width={x(first) - x(0) - 3} height={H - 18} fill="url(#hatch)" />}
+        {first > 0 && <rect x={x(0)} y={4} width={x(first) - x(0) - 3} height={H - 18} fill={`url(#${hatch})`} />}
         {first > 0 && (
           <text x={(x(0) + x(first)) / 2} y={H / 2} textAnchor="middle" className="stability-gap">
             no capital published
@@ -88,6 +89,8 @@ interface Exposure {
   w: number;
 }
 
+const STRONG = 0.02;
+
 /** Interbank exposure weights through time, one observed quarter per step, never interpolated. */
 export function ExposureHistory({ series, onClose }: { series: Series; onClose: () => void }) {
   const { ask } = useEngine();
@@ -95,6 +98,7 @@ export function ExposureHistory({ series, onClose }: { series: Series; onClose: 
   const [index, setIndex] = useState(0);
   // the replay starts only for readers who have not asked for less motion
   const [playing, setPlaying] = useState(() => !matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const [all, setAll] = useState(false);
   const quarters = useMemo(() => Object.keys(series.spectral_radius), [series]);
 
   useEffect(() => {
@@ -108,8 +112,10 @@ export function ExposureHistory({ series, onClose }: { series: Series; onClose: 
   }, [playing, rows, quarters.length]);
 
   const quarter = quarters[index];
-  const edges = rows?.filter((row) => row.quarter === quarter) ?? [];
-  const codes = [...new Set(edges.flatMap((e) => [e.a, e.b]))];
+  const links = rows?.filter((row) => row.quarter === quarter) ?? [];
+  // the network is dense; by default only links worth 2% or more of the creditor's capital are drawn
+  const edges = all ? links : links.filter((e) => e.w >= STRONG);
+  const codes = [...new Set(links.flatMap((e) => [e.a, e.b]))];
 
   return (
     <section className="history" aria-label="Interbank exposures by quarter">
@@ -125,6 +131,9 @@ export function ExposureHistory({ series, onClose }: { series: Series; onClose: 
           </button>
           <button type="button" className="quiet" onClick={() => { setPlaying(false); setIndex((index + 1) % quarters.length); }}>
             Quarter →
+          </button>
+          <button type="button" className="quiet" aria-pressed={all} onClick={() => setAll(!all)}>
+            {all ? "Strong links only" : "All links"}
           </button>
           <button type="button" className="quiet" onClick={onClose}>
             Back to the scenario
@@ -145,7 +154,7 @@ export function ExposureHistory({ series, onClose }: { series: Series; onClose: 
               </g>
             );
           })}
-          <text x={20} y={455} className="history-rho">{`ρ(W) ${series.spectral_radius[quarter].toFixed(3)} · ${edges.length} links`}</text>
+          <text x={20} y={455} className="history-rho">{`ρ(W) ${series.spectral_radius[quarter].toFixed(3)} · ${all ? `${links.length} links` : `${edges.length} of ${links.length} links, those of 2% of capital or more`}`}</text>
         </svg>
       ) : (
         <p className="boot">Reading every quarter's exposures…</p>

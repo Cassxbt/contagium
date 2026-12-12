@@ -26,6 +26,16 @@ export function navigate(to: string, { replace = false } = {}) {
     scrollTo(0, 0);
     requestAnimationFrame(() => document.getElementById("main")?.focus({ preventScroll: true }));
   }
+  reveal();
+}
+
+/** Scroll to the element the URL's hash names once it exists: most of a page waits for the engine. */
+export function reveal(hash = location.hash, frames = 600) {
+  const id = decodeURIComponent(hash.slice(1));
+  if (!id) return;
+  const target = document.getElementById(id);
+  if (target) target.scrollIntoView({ block: "start" });
+  else if (frames > 0) requestAnimationFrame(() => reveal(hash, frames - 1));
 }
 
 export function Link({ to, ...rest }: { to: string } & AnchorHTMLAttributes<HTMLAnchorElement>) {
