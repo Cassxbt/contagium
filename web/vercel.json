@@ -3,7 +3,8 @@
   "framework": "vite",
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
-  "rewrites": [{ "source": "/(app|judges|verify)", "destination": "/index.html" }],
+  "trailingSlash": false,
+  "rewrites": [{ "source": "/((?!assets/|data/).*)", "destination": "/index.html" }],
   "headers": [
     {
       "source": "/assets/(.*)",

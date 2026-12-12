@@ -17,3 +17,4 @@ data/contagium.rl
 web/public/data/
 web/test/expected.json
 web/test/browser/dist/
+.vercel/
