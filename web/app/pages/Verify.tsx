@@ -72,6 +72,11 @@ function Method() {
         a parent in another country counts against that country. These are country aggregates; there is no bank-level data. The
         capital of each banking system is the reported capital line of those statistics, in US dollars at quarter-end exchange rates.
       </p>
+      <p>
+        The two sides are not alike. The creditor is a banking system by nationality; the counterparty is the country where the
+        borrower, or its guarantor, sits. So a system's claims on banks located in France are used as a proxy for its exposure to the
+        French banking system: they are not observed loans between two consolidated bank groups.
+      </p>
       <h3>One round</h3>
       <p>
         A hypothetical write-off of a share of all claims on the epicentre gives each banking system a first-round loss, as a share
@@ -82,10 +87,11 @@ function Method() {
       </p>
       <h3>One pass, and losses that keep circulating</h3>
       <p>
-        In one pass (Battiston et al., 2012), each system passes its loss on once, so losses stop at the first loop. When losses keep
-        circulating (Bardoscia et al., 2015), every new increment keeps travelling, round after round, until nothing changes. The two
-        bound the model's sensitivity; the range is not a confidence interval. The total in dollars excludes the epicentre's own
-        banks.
+        In one pass (Battiston et al., 2012), each distressed system passes its loss on once and then stops passing anything, so no
+        loss ever comes back to a system around a loop; when every system starts out distressed, that is a single interbank step.
+        When losses keep circulating (Bardoscia et al., 2015), every new increment keeps travelling, round after round, until no
+        share changes by more than one part in a trillion. The two bound the model's sensitivity; the range is not a confidence
+        interval. The total in dollars excludes the epicentre's own banks.
       </p>
       <h3>What it leaves out</h3>
       <ul>
@@ -93,6 +99,9 @@ function Method() {
         <li>A link between two modelled systems that no one published is treated as zero, so totals tend to understate.</li>
         <li>Which systems are modelled changes from quarter to quarter, and amounts are in US dollars at each quarter's exchange rates, so totals from different quarters are not directly comparable.</li>
         <li>When the epicentre's banks fail, claims on those banks are lost entirely and enter in the first propagation round; the first column then counts only the write-off of other claims.</li>
+        <li>A system whose total assets exceed 60 times its reported capital is left out as an anomalous capital series (India, for example). The 60× line is this model's data-quality rule, not a BIS finding.</li>
+        <li>Where a total claim is unpublished, the interbank figure stands in for it. Negative published claims are treated as no claim, and an exposure larger than the creditor's whole capital counts as all of it.</li>
+        <li>If the network of exposures could amplify a loss without limit (its spectral radius ρ(W) is 1 or more), the scenario is refused as an unstable channel rather than computed.</li>
       </ul>
     </section>
   );
@@ -362,8 +371,8 @@ function GraphModel() {
           </p>
           <pre className="schema">{SCHEMA}</pre>
           <p className="hint">
-            The quarter is a property on each relationship rather than a node of its own, so one pair of systems carries up to 86
-            parallel EXPOSURE relationships. A query names its quarter inline, as <code>{"-[e:EXPOSURE {quarter: $q}]->"}</code>, which
+            The quarter is a property on each relationship rather than a node of its own, so one pair of systems carries up to 51
+            parallel EXPOSURE relationships, one for each quarter with published capital, and up to 86 CLAIM relationships. A query names its quarter inline, as <code>{"-[e:EXPOSURE {quarter: $q}]->"}</code>, which
             Relate matches by index; filtering every relationship of a long path in a WHERE clause instead is far slower.
           </p>
         </div>
