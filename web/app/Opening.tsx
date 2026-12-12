@@ -14,7 +14,7 @@ import type { Inputs, Snapshot } from "./snapshot";
 const DASH = "—";
 
 export function stamp({ quarter, epicenter, shock, fails, cuts }: Inputs, resolved?: string) {
-  const parts = [resolved ?? quarter ?? "latest quarter", epicenter, `${haircut(shock)} haircut`];
+  const parts = [resolved ?? quarter ?? "latest quarter", epicenter, `${haircut(shock)} written off`];
   if (fails) parts.push(`${epicenter} banks fail`);
   parts.push(cuts.length ? `removed ${cuts.map(([a, b]) => `${a}→${b}`).join(", ")}` : "no links removed");
   return parts.join(" · ");
@@ -110,6 +110,7 @@ export function Opening({ shown, pending, failure, request }: Props) {
           </div>
         )}
 
+        {shown && <TraceLine trace={shown.trace} ms={shown.ms} />}
         <p className="stamp">{shown ? `Shown: ${stamp(shown.inputs, shown.scenario.quarter)}` : `Shown: ${DASH}`}</p>
         <div className="controls">
           <div className="segmented" role="group" aria-label="Which loss to show">
@@ -135,7 +136,6 @@ export function Opening({ shown, pending, failure, request }: Props) {
         {isCut && <p className="aside">Before the link was removed:</p>}
         <p className="sentence">{words?.lead ?? DASH}</p>
         {words?.route && <p className="sentence sentence-route">{words.route}</p>}
-        {shown && <TraceLine trace={shown.trace} ms={shown.ms} />}
 
         {isCut && base && now && target && before && after && (
           <p className="delta">
@@ -157,6 +157,12 @@ export function Opening({ shown, pending, failure, request }: Props) {
             : DASH}
         </p>
         {base && <Coverage scenario={base} names={shown!.names} />}
+        {place && !shown?.inputs.target && (
+          <p className="coverage">
+            {`Why ${place}: its loss after propagation exceeds its direct loss by the most percentage points of any modelled system. ` +
+              "A small banking system can show a large jump on modest claims, so read it beside the dollar figures."}
+          </p>
+        )}
         <p className="audience">
           For financial-stability analysts, researchers and journalists working from public data.{" "}
           <Link to="/verify#method">How the model works →</Link>
@@ -307,7 +313,7 @@ export function Computed({ snapshot }: { snapshot: Snapshot }) {
           Totals are exact sums in JavaScript over the per-system results Relate returns; the stability measure ρ(W) is an
           eigenvalue computed in JavaScript from the exposures Relate reads.
         </p>
-        <h3>How to read it</h3>
+        <h2 className="computed-title">How to read it</h2>
         <ul className="readings">
           {snapshot.scenario.reading.map((note) => (
             <li key={note}>{note}</li>
