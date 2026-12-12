@@ -15,7 +15,7 @@ export function Ledger({ snapshot, onTarget }: { snapshot: Snapshot; onTarget: (
     .sort((a, b) => secondhand(b) - secondhand(a) || b.reverberating - a.reverberating);
   const fails = scenario.epicenter_fails;
   return (
-    <div className="table-scroll">
+    <div className="table-scroll" id="ledger">
     <table className="ledger">
       <caption>
         {`Loss as a share of each banking system's capital · ${scenario.quarter}` +
@@ -72,9 +72,13 @@ export function RangeBar({ snapshot }: { snapshot: Snapshot }) {
   const direct = scenario.first_round_loss_usd_m;
   const low = scenario.total_loss_usd_m.single_pass;
   const high = scenario.total_loss_usd_m.reverberating;
-  const top = Math.max(high, 1) * 1.08;
+  // A round step (1, 2, 2.5 or 5 times a power of ten) and a scale that ends on a tick.
+  const rough = (Math.max(high, 1) * 1.05) / 4;
+  const power = 10 ** Math.floor(Math.log10(rough));
+  const step = [1, 2, 2.5, 5, 10].map((m) => m * power).find((m) => m >= rough)!;
+  const top = Math.ceil((Math.max(high, 1) * 1.05) / step) * step;
   const x = (value: number) => 32 + (value / top) * 536;
-  const ticks = [0, 0.25, 0.5, 0.75, 1].map((f) => f * top);
+  const ticks = Array.from({ length: Math.round(top / step) + 1 }, (_, i) => i * step);
   return (
     <figure className="range-bar">
       <svg viewBox="0 0 600 64" role="img" aria-label={`Total loss ${bn(low)} single pass to ${bn(high)} reverberating; direct ${bn(direct)}`}>

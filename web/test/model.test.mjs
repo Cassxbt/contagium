@@ -104,5 +104,9 @@ test("inputs and shares keep their digits, and a share at the model's cap says s
   const tiny = opening({ scenario: scenario([system("CH", 0.00002, 0.0004)], { shock: 0.0001 }), names: { ...names, CH: "Switzerland" }, target: "CH", route: null, ifCut: null });
   assert.match(tiny.lead, /^Hypothetical: if 0\.01% of all claims on Italy were written off, banks headquartered in Switzerland would lose 0\.002% of their capital directly, and 0\.04%/);
   assert.equal(bn(2808200.4), "$2,808.2 bn");
+  assert.equal(bn(4.354), "$4.4 m");
+  assert.equal(bn(99.9), "$99.9 m");
+  assert.equal(bn(100), "$0.1 bn");
+  assert.equal(bn(0), "$0.0 bn");
   assert.equal(reason("MISSING_INTERBANK_BREAKDOWN"), "no interbank breakdown published");
 });

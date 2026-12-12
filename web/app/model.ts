@@ -115,7 +115,9 @@ export const share = (value: number): string =>
 export const haircut = (shock: number): string => `${Number((shock * 100).toPrecision(4))}%`;
 
 const usd = new Intl.NumberFormat("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-export const bn = (usdM: number): string => `$${usd.format(usdM / 1000)} bn`;
+/** Dollars in billions; an amount under $100 m in millions, so a small claim never reads as $0.0 bn. */
+export const bn = (usdM: number): string =>
+  usdM !== 0 && Math.abs(usdM) < 100 ? `$${usd.format(usdM)} m` : `$${usd.format(usdM / 1000)} bn`;
 export const signedBn = (usdM: number): string => `${usdM < 0 ? "−" : "+"}${bn(Math.abs(usdM))}`;
 export const points = (share: number): string => `${share >= 0 ? "+" : "−"}${Math.abs(share * 100).toFixed(1)} pp`;
 
